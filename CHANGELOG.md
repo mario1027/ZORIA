@@ -42,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Obsolete diagnostic files and an unused npm dependency
 
+### Windows installer
+- System tray launcher and installer that bundle Python (`windows/`)
+- The server also starts without a console. This fix is not in the 1.2.0 package on PyPI
+
 ## [1.1.0] - 2026-02-09
 
 ### Fixed

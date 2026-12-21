@@ -54,3 +54,13 @@ def test_redirected_output_accepts_any_character():
         timeout=60,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_runs_without_console():
+    """El ejecutable de Windows y pythonw arrancan con stdout y stderr a None."""
+    code = (
+        "import sys; sys.stdout = sys.stderr = None\n"
+        "import zoria.app as app; print('hola'); app.logger.error('hola')"
+    )
+    result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, timeout=60)
+    assert result.returncode == 0

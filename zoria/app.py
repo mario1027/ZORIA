@@ -50,6 +50,11 @@ class _SafeStream:
 def _patch_std_streams() -> None:
     if hasattr(signal, 'SIGPIPE'):
         signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+    # Sin consola (ejecutable de Windows, pythonw) no hay salida estándar
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, 'w', encoding='utf-8')
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, 'w', encoding='utf-8')
     if os.name == 'nt':
         # Con la salida redirigida, Windows usa cp1252, que no admite Ω, → ni emojis.
         for stream in (sys.stdout, sys.stderr):
