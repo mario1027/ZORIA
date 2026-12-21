@@ -257,22 +257,10 @@ public sealed class TrayAppContext : ApplicationContext
     {
         try
         {
-            var baseDir = AppContext.BaseDirectory;
-
-            var possiblePaths = new[]
-            {
-                Path.Combine(baseDir, "..", "..", "..", "..", "assets", "icon.ico"),
-                Path.Combine(baseDir, "assets", "icon.ico"),
-                Path.Combine(baseDir, "ZORIA.Server", "assets", "icon.ico"),
-                Path.Combine(baseDir, "..", "assets", "icon.ico"),
-            };
-
-            foreach (var path in possiblePaths)
-            {
-                var full = Path.GetFullPath(path);
-                if (File.Exists(full))
-                    return new Icon(full);
-            }
+            // Incrustado en el .exe: no depende de archivos junto al lanzador
+            using var stream = typeof(TrayAppContext).Assembly.GetManifestResourceStream("icon.ico");
+            if (stream != null)
+                return new Icon(stream, SystemInformation.SmallIconSize);
         }
         catch
         {
