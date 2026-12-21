@@ -3,7 +3,8 @@
 **Web-Based Interactive Dashboard for Impedance Analysis and Circuit Characterization**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
+[![PyPI version](https://img.shields.io/pypi/v/zoria.svg)](https://pypi.org/project/zoria/)
+[![Python 3.9+](https://img.shields.io/pypi/pyversions/zoria.svg)](https://pypi.org/project/zoria/)
 [![Dash](https://img.shields.io/badge/Dash-SPA-green.svg)](https://dash.plotly.com/)
 
 ---
@@ -21,7 +22,7 @@ ZORIA is an open-source web platform that transforms the **EVAL-ADMX2001** imped
 - 🧮 **RLC simulator** for circuit design and experimental planning
 - 📱 **Responsive design** optimized for desktop, tablet, and mobile
 - 📖 **Integrated documentation** with comprehensive user guides
-- 🌐 **Multi-language support** (English/Spanish)
+- 🌐 **Multi-language support** (Spanish, English, Portuguese, Chinese, Russian, German)
 
 ---
 
@@ -37,7 +38,7 @@ ZORIA is an open-source web platform that transforms the **EVAL-ADMX2001** imped
   - LCR test probes
 
 #### Software
-- Python 3.8 or higher
+- Python 3.9 or higher
 - Operating System: Linux, Windows, or macOS
 - Serial port access permissions
 
@@ -45,8 +46,17 @@ ZORIA is an open-source web platform that transforms the **EVAL-ADMX2001** imped
 
 #### From PyPI (recommended)
 
+ZORIA is published on PyPI as [`zoria`](https://pypi.org/project/zoria/):
+
 ```bash
 pip install zoria
+```
+
+This installs the package and the `zoria` console command on Linux, Windows and
+macOS. To upgrade to the latest release:
+
+```bash
+pip install --upgrade zoria
 ```
 
 #### From source
@@ -149,6 +159,8 @@ ZORIA/
 ├── app.py                      # Legacy entry point (python app.py)
 ├── pyproject.toml              # Packaging metadata (PyPI)
 ├── requirements.txt            # Python dependencies
+├── tests/                      # Automated tests (no hardware)
+├── tools/                      # Maintenance and hardware scripts
 │
 ├── zoria/                      # Installable package (pip install zoria)
 │   ├── __init__.py             # Package version (__version__)
@@ -236,7 +248,7 @@ device = ADMX2001(port='/dev/ttyUSB0', baudrate=115200)
 device.connect()
 
 # Verify connection
-identity = device.get_identity()
+identity = device.get_idn()
 print(f"Connected to: {identity}")
 ```
 
@@ -249,11 +261,9 @@ device.set_magnitude(1.0)       # 1 V peak
 device.set_average(10)          # Average 10 samples
 
 # Measure impedance
-measurement = device.measure_impedance()
-print(f"Z = {measurement['magnitude']:.2f} Ω")
-print(f"θ = {measurement['phase']:.2f}°")
-print(f"R = {measurement['real']:.2f} Ω")
-print(f"X = {measurement['imaginary']:.2f} Ω")
+z = device.measure_impedance()['measurements'][0]
+print(f"|Z| = {z['magnitude']:.2f} Ω, θ = {z['phase_deg']:.2f}°")
+print(f"R = {z['resistance']:.2f} Ω, X = {z['reactance']:.2f} Ω")
 ```
 
 ### 3. Execute Frequency Sweep
@@ -261,20 +271,21 @@ print(f"X = {measurement['imaginary']:.2f} Ω")
 ```python
 from zoria.lib import SweepType, SweepScale
 
-# Configure logarithmic frequency sweep
+# Configure logarithmic frequency sweep (start and end in kHz)
 device.configure_sweep(
     sweep_type=SweepType.FREQUENCY,
-    scale=SweepScale.LOGARITHMIC,
-    start=100,          # 100 Hz
-    stop=100000,        # 100 kHz
-    points=100
+    start=0.1,          # 100 Hz
+    end=100,            # 100 kHz
+    scale=SweepScale.LOG,
+    count=100
 )
 
-# Execute sweep and get results
-results = device.execute_sweep()
+# Execute sweep; each point holds the raw values of the current display mode
+for point in device.perform_sweep():
+    r, x = point['measurement'][:2]
+    print(f"{point['sweep_value']:.1f} Hz: R = {r:.2f} Ω, X = {x:.2f} Ω")
 
-# Export to CSV
-device.export_csv('measurement_data.csv', results)
+device.disconnect()
 ```
 
 ### 4. Use RLC Simulator
@@ -294,8 +305,8 @@ Z = calc.rc_series(R=1000, C=1e-6)  # 1kΩ, 1µF
 
 # Get Bode plot data
 bode_data = calc.get_bode_data(Z)
-magnitude = bode_data['magnitude']
-phase = bode_data['phase']
+magnitude = bode_data['magnitude_db']
+phase = bode_data['phase_deg']
 
 # Get Nyquist plot data
 nyquist_data = calc.get_nyquist_data(Z)
@@ -310,6 +321,7 @@ from zoria.lib.calibration import CalibrationManager
 
 # Initialize calibration manager
 cal_manager = CalibrationManager(device)
+cal_manager.start_calibration_sequence(ch0_gain=0, ch1_gain=0, frequency=1000)
 
 # Perform open calibration
 print("Remove all connections from test terminals")
@@ -321,10 +333,10 @@ cal_manager.calibrate_short()
 
 # Perform load calibration (50Ω)
 print("Connect 50Ω load to test terminals")
-cal_manager.calibrate_load(50)
+cal_manager.calibrate_load(r_true=50, x_true=0)
 
-# Save calibration data
-cal_manager.save_calibration('my_calibration.json')
+# Store the calibration in the device flash memory
+cal_manager.commit()
 ```
 
 ---
@@ -376,53 +388,32 @@ ZORIA supports all EVAL-ADMX2001 measurement modes:
 
 ## 🛠️ Configuration
 
-### Serial Port Configuration
+The serial port is detected automatically and measurement settings are changed from
+the interface. The server is configured with environment variables:
 
-Edit `zoria/config/spa_config.ini`:
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ZORIA_HOST` | `localhost` | Listening address |
+| `PORT` | `8050` | Listening port |
+| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR` |
+| `SECRET_KEY` | random per start | Flask secret key |
+| `ZORIA_DEBUG` | `false` | Dash developer tools |
 
-```ini
-[hardware]
-port = /dev/ttyUSB0  # Windows: COM3, macOS: /dev/cu.usbserial
-baudrate = 115200
-timeout = 1.0
-```
-
-### Application Settings
-
-```ini
-[application]
-host = 127.0.0.1
-port = 8050
-debug = False
-```
-
-### Measurement Defaults
-
-```ini
-[measurement]
-default_frequency = 1000  # Hz
-default_amplitude = 1.0   # V
-default_averaging = 10
-auto_range = True
-```
+> ⚠️ ZORIA has no user login. Anyone who can reach the server can control the
+> instrument, so keep it on `localhost` or behind a trusted network or an
+> authenticated reverse proxy. Run a single instance: the serial port cannot be shared.
 
 ---
 
 ## 🧪 Testing
 
-### Run Unit Tests
-
 ```bash
-pytest tests/ -v
+pip install -e ".[dev]"
+pytest
 ```
 
-### Run Integration Tests
-
-```bash
-pytest tests/integration/ -v --hardware
-```
-
-Note: Integration tests require connected EVAL-ADMX2001 hardware.
+These tests do not need hardware. The scripts in `tools/hardware/` do drive a connected
+EVAL-ADMX2001, so run them on purpose and one at a time.
 
 ---
 
@@ -472,7 +463,7 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 
 - **Email**: mariomontero942@gmail.com
 - **Issues**: [GitHub Issues](https://github.com/mario1027/ZORIA/issues)
-- **Documentation**: Available at http://localhost:8050/documentation when app is running
+- **Documentation**: Available at http://localhost:8050/documentacion when app is running
 - **Discussions**: [GitHub Discussions](https://github.com/mario1027/ZORIA/discussions)
 
 ---
@@ -504,6 +495,11 @@ If you use ZORIA in your research, please cite:
 
 ## 📅 Version History
 
+### v1.2.0 (December 2026)
+- ✅ Production server, safer defaults and hardware-free test suite
+- ✅ Translated charts and alerts, theme and mobile fixes
+- ✅ Measurement and trigger delays are applied to sweeps
+
 ### v1.0.0 (January 2026)
 - ✅ Initial release
 - ✅ Functional measurement dashboard
@@ -514,8 +510,7 @@ If you use ZORIA in your research, please cite:
 - ✅ Session persistence
 - ✅ CSV data export
 
-### Roadmap (v1.1.0)
-- 🔄 Automated calibration wizard
+### Roadmap
 - 🔄 Advanced curve fitting tools
 - 🔄 Batch measurement processing
 - 🔄 REST API for remote control

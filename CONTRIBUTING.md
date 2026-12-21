@@ -50,7 +50,7 @@ Feature requests are welcome! Please:
 5. **Test your changes**
    ```bash
    pytest tests/ -v
-   python -m pylint lib/ pages/
+   python -m pylint zoria/
    ```
 
 6. **Commit your changes**

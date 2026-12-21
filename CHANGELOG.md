@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-21
+
+### Fixed
+- `M.Delay` and `T.Delay` are now sent to the device in sweeps (a missing method made them be ignored)
+- Visual defects in light, dark and mobile layouts
+- Automatic connection race on page load and duplicated unsaved-changes notice
+- API examples in the README and in the in-app guide
+
+### Added
+- Translated charts, alerts, connection status and connection window (6 languages)
+- Hardware-free test suite (`pytest`)
+
+### Changed
+- Source moved into the installable `zoria/` package
+- Served with Waitress instead of the Flask development server
+- Debug mode is off by default (`ZORIA_DEBUG=true` enables it)
+- The listening address is set with `ZORIA_HOST` (previously `HOSTNAME`)
+- `SECRET_KEY` is random per start when not configured, instead of a fixed value
+- Diagnostic prints go through `logging` at `DEBUG` level
+- Requires Python 3.9 or later
+- Dependencies are bounded to the tested major versions (Dash 3, Plotly 6, pandas 1-2)
+
+### Removed
+- Obsolete diagnostic files and an unused npm dependency
+
 ## [1.1.0] - 2026-02-09
 
 ### Fixed
