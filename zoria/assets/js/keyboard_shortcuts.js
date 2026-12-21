@@ -30,8 +30,8 @@
         const isVisible = terminal.style.display === 'flex';
         
         if (isVisible) {
-            // Cerrar terminal
-            terminal.style.display = 'none';
+            // Cerrar con su botón: así el servidor también libera el equipo
+            document.getElementById('terminal-close-btn').click();
             console.debug('[KeyboardShortcuts] Terminal cerrado con Alt+T');
         } else {
             // Abrir terminal - simular clic en el botón flotante para activar callbacks de Dash
@@ -75,6 +75,32 @@
         // Ejemplo: Ctrl+K para búsqueda, Ctrl+B para sidebar, etc.
     }
     
+    // Ventanas que cierra Esc y su botón de cierre. El asistente de calibración
+    // queda fuera a propósito: una pulsación accidental perdería la secuencia.
+    const ESC_WINDOWS = {
+        'chart-modal': 'modal-close-btn',
+        'connect-modal': 'connect-modal-close',
+        'csv-modal': 'csv-modal-x-btn',
+        'command-modal': 'terminal-close-btn'
+    };
+
+    /**
+     * Esc: cierra la ventana visible que esté más al frente
+     */
+    function handleEscape(event) {
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        const open = Object.keys(ESC_WINDOWS)
+            .map(id => document.getElementById(id))
+            .filter(el => el && getComputedStyle(el).display !== 'none')
+            .sort((a, b) => (parseInt(getComputedStyle(b).zIndex) || 0) - (parseInt(getComputedStyle(a).zIndex) || 0));
+        if (open.length === 0) return;
+        const button = document.getElementById(ESC_WINDOWS[open[0].id]);
+        if (button) {
+            event.preventDefault();
+            button.click();
+        }
+    }
+
     /**
      * Función de inicialización
      */
@@ -88,6 +114,7 @@
         
         // Registrar event listener global
         document.addEventListener('keydown', handleKeydown, true);
+        document.addEventListener('keydown', handleEscape);
         
         initialized = true;
         console.debug('[KeyboardShortcuts]  Atajos de teclado inicializados');
@@ -104,6 +131,7 @@
         }
         
         document.removeEventListener('keydown', handleKeydown, true);
+        document.removeEventListener('keydown', handleEscape);
         initialized = false;
         console.debug('[KeyboardShortcuts]  Atajos de teclado desregistrados');
     }

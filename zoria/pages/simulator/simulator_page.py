@@ -142,8 +142,9 @@ def register_simulator_callbacks(app):
         """Muestra/oculta entradas R, L, C según el circuito."""
         if not circuit_type or str(circuit_type).startswith('header'):
             return {}, {}, {}
-        ct = circuit_type.upper()
-        show_r = 'R' in ct or ct in ('RC', 'RL', 'RLC')
+        # Solo el prefijo: 'parallel', 'series' y 'real' también contienen R y L.
+        ct = circuit_type.split('_')[0]
+        show_r = 'R' in ct
         show_l = 'L' in ct
         show_c = 'C' in ct
         hide = {'display': 'none'}

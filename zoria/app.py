@@ -8,6 +8,8 @@ Author: Mario Ricardo Montero, Juan Carlos Alvarez, Francisco J. Racedo N.
 Email: mariomontero942@gmail.com 
 License: MIT
 """
+from __future__ import annotations
+
 
 # =============================================================================
 # IMPORTS ESTÁNDAR
@@ -48,6 +50,11 @@ class _SafeStream:
 def _patch_std_streams() -> None:
     if hasattr(signal, 'SIGPIPE'):
         signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+    if os.name == 'nt':
+        # Con la salida redirigida, Windows usa cp1252, que no admite Ω, → ni emojis.
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, 'reconfigure'):
+                stream.reconfigure(errors='replace')
     if not isinstance(sys.stdout, _SafeStream):
         sys.stdout = _SafeStream(sys.stdout)
     if not isinstance(sys.stderr, _SafeStream):
@@ -532,12 +539,17 @@ def register_global_connection_callbacks(app):
                         "ADMX2001", True, False, False)
 
             # Adquirir lock para evitar conexiones simultáneas
-            if not device_state._operation_lock.acquire(blocking=False):
+            # (la ventana de conexión puede estar probando el puerto: esperarla un poco)
+            if not device_state._operation_lock.acquire(timeout=10.0):
                 logger.warning("Otra operación en curso, saltando intento de conexión")
                 return (status_label("conn.busy", lang), "connection-pulse disconnected",
                         "ADMX2001", True, False, False)
             
             try:
+                if device_state.is_connected and device_state.device is not None:
+                    return (status_label("conn.connected", lang), "connection-pulse connected",
+                            device_state.port_info or "ADMX2001", False, False, False)
+
                 logger.info("Iniciando conexión automática...")
                 all_ports = list(serial.tools.list_ports.comports())
                 usb_ports = get_preferred_usb_serial_ports(all_ports)
@@ -773,10 +785,11 @@ def register_global_terminal_callbacks(app):
                     }
                     
                     if (e.key === 'Escape') {
+                        // El botón (y no solo ocultar) libera el equipo en el servidor
                         if (input.value === '') {
-                            terminal.style.display = 'none';
+                            document.getElementById('terminal-close-btn').click();
                         } else {
-                            input.value = '';
+                            setReactInputValue(input, '');
                         }
                         return false;
                     }
@@ -2663,6 +2676,12 @@ def register_spa_bootstrap_callback(app):
     def bootstrap_spa_page(route):
         if not route:
             raise PreventUpdate
+
+        # Una página recién cargada no tiene el terminal abierto: si quedó abierto
+        # al recargar, liberar el equipo (salvo que haya un comando suyo en curso).
+        from zoria.lib.device_state import device_state
+        if not str(device_state._operation_lock_owner or '').startswith('terminal'):
+            device_state.release_exclusive_session('terminal')
 
         from dash._pages import _parse_query_string
 

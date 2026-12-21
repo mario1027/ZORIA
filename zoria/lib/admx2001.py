@@ -1438,7 +1438,8 @@ class ADMX2001:
         logger.info(f"Sweep configurado: {sweep_type.value}, "
                    f"{start}->{end}, escala {scale.value}, {count} puntos")
     
-    def perform_sweep(self, timeout: float = None, point_callback=None) -> List[Dict[str, any]]:
+    def perform_sweep(self, timeout: float = None, point_callback=None,
+                      stop_event=None) -> List[Dict[str, any]]:
         """
         Ejecuta el barrido configurado y retorna resultados.
         
@@ -1446,6 +1447,8 @@ class ADMX2001:
             timeout: Timeout máximo para el sweep completo
             point_callback: Función opcional a llamar por cada punto recibido.
                           Recibe un dict con 'sweep_value' y 'measurement'
+            stop_event: threading.Event opcional; al activarse aborta el barrido
+                        en el dispositivo y lanza MeasurementError
         
         Returns:
             Lista de diccionarios, cada uno con:
@@ -1577,6 +1580,21 @@ class ADMX2001:
             logger.info("Leyendo datos del sweep...")
             
             while (time.time() - start_time) < timeout:
+                if stop_event is not None and stop_event.is_set():
+                    self.serial.reset_input_buffer()
+                    self.serial.write(b'abort\n')
+                    self.serial.flush()
+                    # El equipo termina el punto en curso antes de atender 'abort'
+                    # (unos 11 s a 1 Hz): esperar su prompt para no dejarlo ocupado.
+                    pending = b''
+                    abort_time = time.time()
+                    while b'ADMX2001>' not in pending and time.time() - abort_time < 60:
+                        pending += self.serial.read(self.serial.in_waiting)
+                        time.sleep(0.02)
+                    time.sleep(0.3)
+                    self.serial.reset_input_buffer()
+                    raise MeasurementError("Sweep cancelado por el usuario")
+
                 if self.serial.in_waiting > 0:
                     line = self.serial.readline().decode('utf-8', errors='ignore').strip()
                     

@@ -29,13 +29,20 @@ def _port_identity_blob(port_obj: Any) -> str:
     return f"{device} {description} {manufacturer} {product} {hwid} {interface}".upper()
 
 
+# En Windows todos los puertos se llaman COMx; el hwid revela los que no son USB
+# (COM integrado, tarjeta PCI, enlace Bluetooth). Equivale a excluir ttyS* en Linux.
+_WINDOWS_NON_USB_HWIDS = ('ACPI', 'PCI', 'BTHENUM', 'BTHLE')
+
+
 def is_usb_serial_port(port_obj: Any) -> bool:
     """Retorna True si el puerto corresponde a un adaptador serial USB."""
     device = (getattr(port_obj, 'device', '') or '').upper()
+    if device.startswith('COM'):
+        hwid = (getattr(port_obj, 'hwid', '') or '').upper()
+        return not hwid.startswith(_WINDOWS_NON_USB_HWIDS)
     return (
         'TTYUSB' in device or
         'TTYACM' in device or
-        device.startswith('COM') or
         '/DEV/CU.USBSERIAL' in device or
         '/DEV/CU.USBMODEM' in device
     )

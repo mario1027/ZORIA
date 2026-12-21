@@ -10,12 +10,20 @@ Formato ZORIA .csv:
 - Comma-delimited, punto decimal
 - Columnas: frequency_hz, z_real_ohm, z_imag_ohm, z_magnitude_ohm, phase_rad, phase_deg
 """
+from __future__ import annotations
+
 
 import os
 import re
 import csv
 import math
 import sys
+
+if os.name == 'nt':
+    # Con la salida redirigida, Windows usa cp1252, que no admite ═, → ni Ω.
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, 'reconfigure'):
+            _stream.reconfigure(errors='replace')
 
 DATA_DIR = 'data'
 

@@ -20,8 +20,15 @@ import os
 import math
 import time
 import argparse
+import tempfile
 import traceback
 import numpy as np
+
+if os.name == 'nt':
+    # Con la salida redirigida, Windows usa cp1252, que no admite ═, → ni Ω.
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, 'reconfigure'):
+            _stream.reconfigure(errors='replace')
 
 _ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 if _ROOT not in sys.path:
@@ -413,6 +420,11 @@ def suite_a_error_handling():
         R.fail('A6.4  Retry saturación', str(e))
 
 
+def _tmp(name):
+    """Ruta en el directorio temporal del sistema (/tmp en Linux)."""
+    return os.path.join(tempfile.gettempdir(), name)
+
+
 def suite_a_hw_timing_profile():
     """Verifica el perfil de timing HW — guardado, interpolación y uso."""
     section('SUITE A-7: Perfil de timing hardware (hw_timing_profile)')
@@ -422,44 +434,44 @@ def suite_a_hw_timing_profile():
 
     # ── A7.1: Sin datos → caer en teórico ─────────────────────────────
     try:
-        p = HardwareTimingProfile('/tmp/_test_hw_prof.json')
+        p = HardwareTimingProfile(_tmp('_test_hw_prof.json'))
         ms = p.get_ms(1000.0)
         theoretical = _acquisition_time_ms(1000.0)
         assert abs(ms - theoretical) < 1.0
         R.ok(f'A7.1  Sin datos → get_ms(1 kHz) = teórico {ms:.1f} ms')
-        import os; os.path.exists('/tmp/_test_hw_prof.json') and os.remove('/tmp/_test_hw_prof.json')
+        import os; os.path.exists(_tmp('_test_hw_prof.json')) and os.remove(_tmp('_test_hw_prof.json'))
     except AssertionError as e:
         R.fail('A7.1  get_ms vacío', str(e))
 
     # ── A7.2: record() persiste y get_ms devuelve mediana ─────────────
     try:
-        p = HardwareTimingProfile('/tmp/_test_hw_prof2.json')
+        p = HardwareTimingProfile(_tmp('_test_hw_prof2.json'))
         p.record(5000.0, 18.0)
         p.record(5000.0, 22.0)
         p.record(5000.0, 20.0)
         ms = p.get_ms(5000.0)
         assert 18 <= ms <= 22, f'Mediana debe ser ~20 ms, got {ms}'
         R.ok(f'A7.2  record(5 kHz) + get_ms → mediana {ms:.1f} ms')
-        import os; os.path.exists('/tmp/_test_hw_prof2.json') and os.remove('/tmp/_test_hw_prof2.json')
+        import os; os.path.exists(_tmp('_test_hw_prof2.json')) and os.remove(_tmp('_test_hw_prof2.json'))
     except AssertionError as e:
         R.fail('A7.2  record + get_ms mediana', str(e))
 
     # ── A7.3: Interpolación log-log ────────────────────────────────────
     try:
-        p = HardwareTimingProfile('/tmp/_test_hw_prof3.json')
+        p = HardwareTimingProfile(_tmp('_test_hw_prof3.json'))
         p.record(100.0,  400.0)   # 400 ms a 100 Hz
         p.record(10000.0, 20.0)  # 20 ms a 10 kHz
         ms_1khz = p.get_ms(1000.0)  # interpolar en 1 kHz
         # log-log entre (100, 400) y (10000, 20): resultado ~89 ms
         assert 40 < ms_1khz < 200, f'Interpolado 1 kHz = {ms_1khz:.1f} ms fuera de rango'
         R.ok(f'A7.3  Interpolación log-log 1 kHz → {ms_1khz:.1f} ms (expect 40–200)')
-        import os; os.path.exists('/tmp/_test_hw_prof3.json') and os.remove('/tmp/_test_hw_prof3.json')
+        import os; os.path.exists(_tmp('_test_hw_prof3.json')) and os.remove(_tmp('_test_hw_prof3.json'))
     except AssertionError as e:
         R.fail('A7.3  Interpolación log-log', str(e))
 
     # ── A7.4: update_from_sweep con timestamps simulados ──────────────
     try:
-        p = HardwareTimingProfile('/tmp/_test_hw_prof4.json')
+        p = HardwareTimingProfile(_tmp('_test_hw_prof4.json'))
         fake_results = [{'sweep_value': float(f)} for f in [100, 200, 500, 1000, 2000]]
         t0 = time.time()
         # simular 35 ms, 30 ms, 28 ms, 20 ms entre puntos
@@ -469,7 +481,7 @@ def suite_a_hw_timing_profile():
         ms = p.get_ms(100.0)
         assert 20 < ms < 50, f'Esperado ~35 ms, got {ms}'
         R.ok(f'A7.4  update_from_sweep: {n} intervalos, get_ms(100Hz)={ms:.1f} ms')
-        import os; os.path.exists('/tmp/_test_hw_prof4.json') and os.remove('/tmp/_test_hw_prof4.json')
+        import os; os.path.exists(_tmp('_test_hw_prof4.json')) and os.remove(_tmp('_test_hw_prof4.json'))
     except AssertionError as e:
         R.fail('A7.4  update_from_sweep', str(e))
 
@@ -874,7 +886,10 @@ def main():
                 traceback.print_exc()
     else:
         print(f'\n  {YELLOW}ℹ  Suite B (hardware) omitida — usa --hw para ejecutarla{RESET}')
-        print(f'     Hardware detectado en: /dev/ttyUSB0' if True else '')
+        from zoria.lib.utils import find_admx2001_devices
+        found = find_admx2001_devices()
+        if found:
+            print(f'     Adaptador detectado en: {found[0]}')
 
     # ── RESUMEN ──────────────────────────────────────────────────────────
     success = R.summary()

@@ -25,6 +25,12 @@ import time
 import argparse
 import math
 
+if os.name == 'nt':
+    # Con la salida redirigida, Windows usa cp1252, que no admite ═, → ni Ω.
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, 'reconfigure'):
+            _stream.reconfigure(errors='replace')
+
 _ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
@@ -154,11 +160,19 @@ def probe_range(device, label, f_start_hz, f_end_hz, n_list, verbose=False):
 
 def main():
     ap = argparse.ArgumentParser(description='Mapeo límite N por décadas en ADMX2001')
-    ap.add_argument('--port', default='/dev/ttyUSB0')
+    ap.add_argument('--port', default=None if os.name == 'nt' else '/dev/ttyUSB0',
+                    help='Puerto serie (ej. /dev/ttyUSB0, COM3); en Windows se autodetecta')
     ap.add_argument('--verbose', action='store_true')
     args = ap.parse_args()
 
     from zoria.lib.admx2001 import ADMX2001
+
+    if args.port is None:
+        from zoria.lib.utils import find_admx2001_devices
+        found = find_admx2001_devices()
+        if not found:
+            ap.error('no se detectó el adaptador; indica el puerto con --port COMx')
+        args.port = found[0]
 
     print(f'{BOLD}{"═"*68}{RESET}')
     print(f'{BOLD}  MAPEO LÍMITE N — EVAL-ADMX2001  port={args.port}{RESET}')

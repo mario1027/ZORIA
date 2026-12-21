@@ -4,6 +4,8 @@ Diseño elegante de 4 columnas con estilos via CSS tokens.
 """
 from dash import html, dcc
 
+from zoria import __version__
+
 def footer():
     """
     Footer con tema dual. Los colores se gestionan via CSS custom properties
@@ -34,7 +36,7 @@ def footer():
                                             html.Div(
                                                 className="footer-badges",
                                                 children=[
-                                                    html.Span("v1.3.2", className="footer-version-badge"),
+                                                    html.Span(f"v{__version__}", className="footer-version-badge"),
                                                     html.Span("MIT", className="footer-license-badge")
                                                 ]
                                             )

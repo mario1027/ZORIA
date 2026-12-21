@@ -256,3 +256,7 @@ html body #cal-wizard-gain-panel { padding: 0.75rem 1rem; }
 
 /* Un desplegable abierto no puede quedar recortado por su tarjeta ni bajo la siguiente */
 html body .card:has(.Select.is-open) { overflow: visible; position: relative; z-index: 20; }
+
+/* Ventana de carga de CSV: sin franja blanca bajo la tarjeta y con la X visible */
+#csv-modal .modal-content { background: transparent !important; border: 0; box-shadow: none; }
+html:not([data-theme="light"]) #csv-modal .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }

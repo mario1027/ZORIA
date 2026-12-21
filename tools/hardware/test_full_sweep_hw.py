@@ -36,6 +36,12 @@ import argparse
 import traceback
 import numpy as np
 
+if os.name == 'nt':
+    # Con la salida redirigida, Windows usa cp1252, que no admite ═, → ni Ω.
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, 'reconfigure'):
+            _stream.reconfigure(errors='replace')
+
 _ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)

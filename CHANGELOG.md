@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Windows: built-in, PCI and Bluetooth `COM` ports are no longer treated as USB adapters
+- Windows: redirecting the output of the app or the tools no longer fails on characters outside cp1252
+- Hardware tools use the system temporary directory, and `test_n_limit_hw.py` detects the port on Windows
+- Stopping a sweep aborts it on the device at once, and the next sweep no longer fails with a stale cancellation error
+- Closing the terminal with Esc or Alt+T, or reloading the page with it open, no longer leaves the device reserved
+- Esc closes the chart, connection and CSV windows, as the interface already announced
+- Quick connection no longer collides with the automatic detection of the connection window
+- The simulator shows only the R, L and C inputs that the selected circuit uses
+- CSV window in the dark theme: visible close button and no white strip
+- The footer shows the installed version
+- Type annotations that needed Python 3.10 no longer prevent running on Python 3.9
+
+### Added
+- Cross-platform tests for serial port detection and output encoding
+
 ## [1.2.0] - 2026-12-21
 
 ### Fixed

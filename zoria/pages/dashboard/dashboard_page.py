@@ -63,6 +63,16 @@ stop_sweep = threading.Event()
 measurement_queue = queue.Queue()
 sweep_queue = queue.Queue()
 
+
+def _drain_sweep_queue() -> None:
+    """Vacía los mensajes pendientes del barrido."""
+    while True:
+        try:
+            sweep_queue.get_nowait()
+        except queue.Empty:
+            return
+
+
 # Datos globales
 measurement_data = {'timestamp': [], 'value1': [], 'value2': []}
 sweep_data = {'param': [], 'z_real': [], 'z_imag': [], 'z_mag': [], 'phase': [], 'scale': 'log'}
@@ -1012,7 +1022,8 @@ def sweep_worker(config):
                         try:
                             segment_results = device_state.device.perform_sweep(
                                 timeout=sweep_timeout,
-                                point_callback=process_point_realtime
+                                point_callback=process_point_realtime,
+                                stop_event=stop_sweep
                             )
                         except Exception as e:
                             segment_exception[0] = e
@@ -1078,6 +1089,8 @@ def sweep_worker(config):
                                     gain_ch1,
                                     skip_first_point=False
                                 ):
+                                    if stop_sweep.is_set():
+                                        return [], RuntimeError("Sweep cancelado por el usuario")
                                     try:
                                         device_state.device.set_gain_manual(
                                             _normalize_gain_channel(gain_ch0, 0),
@@ -1124,7 +1137,8 @@ def sweep_worker(config):
                                             try:
                                                 device_state.device.perform_sweep(
                                                     timeout=60,
-                                                    point_callback=_cb
+                                                    point_callback=_cb,
+                                                    stop_event=stop_sweep
                                                 )
                                             except Exception as _me:
                                                 _exc[0] = _me
@@ -1329,6 +1343,9 @@ def sweep_worker(config):
                         else:
                             raise segment_exception[0]
 
+                    if stop_sweep.is_set():
+                        raise RuntimeError("Sweep cancelado por el usuario")
+
                     if segment_results:
                         all_results.extend(segment_results)
                         n_got = len(segment_results)
@@ -1454,6 +1471,10 @@ def sweep_worker(config):
         logger.debug(f"WORKER: Mensaje completed enviado a la cola")
 
     except Exception as e:
+        if stop_sweep.is_set():
+            # Lo pidió el usuario: la interfaz ya muestra "Barrido cancelado"
+            logger.info("Barrido cancelado por el usuario")
+            return
         logger.warning(f"WORKER ERROR [{sweep_phase}]: Error en sweep worker: {e}")
         import traceback
         traceback.print_exc()
@@ -2597,7 +2618,13 @@ setTimeout(function() {
         use_lang(lang)
         global sweep_thread, sweep_data, sweep_progress, sweep_completed_successfully
 
-        triggered = ctx.triggered_id
+        # Dash puede unir el clic con un tick del interval en una sola llamada, y
+        # triggered_id solo da el primero: buscar antes los botones para no perderlos.
+        sources = ctx.triggered_prop_ids.values()
+        triggered = next(
+            (btn for btn in ('cancel-sweep-btn', 'sweep-btn') if btn in sources),
+            ctx.triggered_id,
+        )
         theme = _resolve_theme_name(theme)
         stored_data = _normalize_sweep_data(stored_data)
         streaming_live = _is_sweep_streaming_live()
@@ -2637,7 +2664,12 @@ setTimeout(function() {
         
         # Control del interval: Determinar estado basándose en thread y cola
         # El interval debe estar habilitado si hay un sweep activo O mensajes pendientes
-        thread_alive = sweep_thread and sweep_thread.is_alive()
+        # Un barrido cancelado puede seguir vivo unos segundos mientras el equipo aborta
+        cancelled = stop_sweep.is_set()
+        if cancelled:
+            status_text = i18n_t('dash.status.cancelled')
+            panel_visible = True
+        thread_alive = sweep_thread and sweep_thread.is_alive() and not cancelled
         queue_has_messages = not sweep_queue.empty()
         has_active_sweep = thread_alive or queue_has_messages
         interval_disabled = not has_active_sweep  # Disabled = True cuando NO hay sweep activo
@@ -2823,8 +2855,6 @@ setTimeout(function() {
                             True, True)
 
         try:
-            triggered = ctx.triggered_id
-
             # Iniciar sweep
             if triggered == 'sweep-btn':
                 # Usar device_state global en lugar de variables locales
@@ -2944,6 +2974,10 @@ setTimeout(function() {
                             False, True, True,
                         )
 
+                    if sweep_thread and stop_sweep.is_set():
+                        # Barrido recién cancelado: darle tiempo a abortar en el equipo
+                        sweep_thread.join(timeout=15.0)
+
                     if sweep_thread and sweep_thread.is_alive():
                         logger.debug(f"BARRIDO YA EN PROGRESO - Ignorando solicitud duplicada")
                         status_text = i18n_t('dash.status.already_running')
@@ -2961,6 +2995,10 @@ setTimeout(function() {
                     )
                     device_state.clear_sweep_buffer()
                     device_state.start_sweep_streaming(total_stream_points)
+
+                    # Descartar mensajes de un barrido anterior (p. ej. el aviso de
+                    # cancelación): si no, el nuevo los leería como propios y fallaría.
+                    _drain_sweep_queue()
 
                     # Iniciar nuevo barrido
                     stop_sweep.clear()
@@ -3420,7 +3458,14 @@ setTimeout(function() {
                 True  # Deshabilitar interval
             )
         
+        # Un solo intento a la vez: si dos abren el puerto a la vez, uno falla
+        if not device_state._operation_lock.acquire(blocking=False):
+            raise PreventUpdate
+
         try:
+            if device_state.is_connected and device_state.device is not None:
+                raise PreventUpdate  # Conectado mientras tanto: lo refleja el siguiente tick
+
             # Detectar puertos
             usb_ports = get_preferred_usb_serial_ports()
             
@@ -3523,6 +3568,8 @@ True, [html.I(className="fas fa-check-circle me-2"), status_label('conn.connecte
                 False  # Mantener interval activo para seguir buscando
             )
             
+        except PreventUpdate:
+            raise
         except Exception as e:
             logger.error(f"Error en autoconexión: {e}")
             return (
@@ -3535,6 +3582,8 @@ True, [html.I(className="fas fa-check-circle me-2"), status_label('conn.connecte
                 False,
                 False  # Mantener interval activo
             )
+        finally:
+            device_state._operation_lock.release()
     
     # =============================================================================
     # NOTA: Callbacks del terminal movidos a app.py (global)

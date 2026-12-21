@@ -292,7 +292,7 @@
         
         // Botón cerrar - NO interceptar para modales con callbacks Python, dejarlo a Dash
         const closeBtn = element.querySelector('.window-btn-close');
-        const dashManagedWindows = ['command-modal', 'connect-modal'];
+        const dashManagedWindows = ['command-modal', 'connect-modal', 'chart-modal', 'cal-wizard-modal'];
         if (closeBtn && !dashManagedWindows.includes(windowId) && !closeBtn._hasListener) {
             closeBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
