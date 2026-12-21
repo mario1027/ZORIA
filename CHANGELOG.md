@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-21
 
 ### Fixed
 - Windows: built-in, PCI and Bluetooth `COM` ports are no longer treated as USB adapters
@@ -19,19 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CSV window in the dark theme: visible close button and no white strip
 - The footer shows the installed version
 - Type annotations that needed Python 3.10 no longer prevent running on Python 3.9
-
-### Added
-- Cross-platform tests for serial port detection and output encoding
-
-## [1.2.0] - 2026-12-21
-
-### Fixed
 - `M.Delay` and `T.Delay` are now sent to the device in sweeps (a missing method made them be ignored)
 - Visual defects in light, dark and mobile layouts
 - Automatic connection race on page load and duplicated unsaved-changes notice
 - API examples in the README and in the in-app guide
 
 ### Added
+- Cross-platform tests for serial port detection and output encoding
 - Translated charts, alerts, connection status and connection window (6 languages)
 - Hardware-free test suite (`pytest`)
 
