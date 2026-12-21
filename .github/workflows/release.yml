@@ -1,0 +1,67 @@
+name: Windows installer
+
+# Solo se lanza a mano, desde la pestaña Actions.
+# Deja el instalador en una release en borrador, para probarlo antes de publicarla.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install . pytest
+      - run: python -m pytest tests
+
+  installer:
+    needs: test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Inno Setup
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --version 6.7.1 --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw "choco: $LASTEXITCODE" }
+          }
+      - run: powershell -ExecutionPolicy Bypass -File windows\build.ps1
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $setup = Get-Item dist\ZORIA-Setup-v*.exe
+          $version = $setup.BaseName -replace '^ZORIA-Setup-v', ''
+          $hash = (Get-FileHash $setup).Hash
+          @"
+          Windows installer for ZORIA $version. It bundles Python, so nothing else is needed.
+
+          - Download ``$($setup.Name)`` and run it. It is not signed, so Windows may show a security warning.
+          - On Linux and macOS, use ``pip install zoria``.
+
+          SHA-256 of the installer: ``$hash``
+
+          Changes: see [CHANGELOG](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md).
+          "@ | Set-Content notes.md
+          gh release create "v$version" $setup.FullName --draft --target $env:GITHUB_SHA --title "ZORIA $version" --notes-file notes.md
+          if ($LASTEXITCODE -ne 0) { throw "gh: $LASTEXITCODE" }
