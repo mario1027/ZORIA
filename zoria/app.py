@@ -132,6 +132,29 @@ ensure_dash_spa()
 
 from dash_spa import DashSPA, page_container
 from dash import html, dcc
+
+
+def _patch_dash_spa_hashes() -> None:
+    """Identificadores de dash_spa estables entre arranques.
+
+    dash_spa los crea con hash(), que Python aleatoriza en cada proceso: tras
+    reiniciar ZORIA, una pestaña abierta pedía un callback inexistente (KeyError).
+    """
+    import hashlib
+    from dash_spa import spa_context
+    from dash_spa.utils import caller
+
+    def stable_hash(value) -> int:
+        digest = hashlib.md5(repr(value).encode()).digest()
+        return int.from_bytes(digest[:8], "big") >> 2
+
+    # Un global del módulo tiene prioridad sobre la función incorporada
+    caller.hash = stable_hash
+    spa_context.hash = stable_hash
+
+
+_patch_dash_spa_hashes()
+
 from dash.dash import _default_index
 
 # Parche clientside: tras registrar funciones inline, envuelve el namespace para
@@ -313,6 +336,21 @@ def _configure_flask_safety(app) -> None:
     app.server.debug = False
     app.server.config["PROPAGATE_EXCEPTIONS"] = False
     app.server.wsgi_app = _safe_wsgi_app(app.server.wsgi_app)
+
+    @app.server.before_request
+    def _ignore_unknown_callbacks():
+        """Pestaña abierta con otra versión de ZORIA: sin cambios en vez de error 500."""
+        from flask import request
+
+        if request.method != "POST" or not request.path.endswith("/_dash-update-component"):
+            return None
+        output = (request.get_json(silent=True) or {}).get("output")
+        if not output or not app.callback_map or output in app.callback_map:
+            return None
+        logging.getLogger(__name__).warning(
+            "Pestaña desactualizada: recarga la página de ZORIA en el navegador (%s)", output
+        )
+        return Response(status=204)
 
     @app.server.errorhandler(BrokenPipeError)
     def _handle_broken_pipe(_err):

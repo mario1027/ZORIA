@@ -1,5 +1,8 @@
 """La aplicación arranca y sirve todas sus páginas, sin hardware conectado."""
 import json
+import os
+import subprocess
+import sys
 
 import pytest
 
@@ -45,3 +48,32 @@ def test_secret_key_from_environment(monkeypatch):
 
     monkeypatch.setenv("SECRET_KEY", "from-env")
     assert get_app_config()["secret_key"] == "from-env"
+
+
+def _callback_ids(seed):
+    code = (
+        "import json; from zoria.app import app; "
+        "r = app.server.test_client().get('/_dash-dependencies'); "
+        "print('IDS' + json.dumps(sorted(c['output'] for c in json.loads(r.data))))"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code],
+        env={**os.environ, "PYTHONHASHSEED": seed},
+        capture_output=True, text=True, check=True,
+    ).stdout
+    return json.loads(out.split("IDS", 1)[1])
+
+
+def test_callback_ids_survive_a_restart():
+    """Si cambian, las pestañas abiertas provocan KeyError al reiniciar ZORIA."""
+    assert _callback_ids("1") == _callback_ids("2")
+
+
+def test_outdated_browser_tab_does_not_raise(client):
+    client.get("/_dash-dependencies")
+    body = {
+        "output": "old-id.data",
+        "outputs": {"id": "old-id", "property": "data"},
+        "inputs": [], "state": [], "changedPropIds": [],
+    }
+    assert client.post("/_dash-update-component", json=body).status_code == 204

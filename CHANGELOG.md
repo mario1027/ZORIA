@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Visual defects in light, dark and mobile layouts
 - Automatic connection race on page load and duplicated unsaved-changes notice
 - API examples in the README and in the in-app guide
+- `KeyError: Callback function not found` when ZORIA was restarted with a browser tab open
+- Import error on Python 3.9
 
 ### Added
 - Cross-platform tests for serial port detection and output encoding
