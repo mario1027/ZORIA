@@ -226,7 +226,7 @@ class ADMX2001:
     - Control GPIO y triggers
     
     Example:
-        >>> with ADMX2001('/dev/ttyUSB0') as device:
+        >>> with ADMX2001('/dev/ttyUSB0') as device:  # o 'COM3' en Windows
         ...     device.set_frequency(1000)  # 1 kHz
         ...     device.set_magnitude(0.5)   # 0.5 Vpk
         ...     result = device.measure_impedance()

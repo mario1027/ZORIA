@@ -171,7 +171,8 @@ def footer():
                                                         className="footer-kbd-row"
                                                     ),
                                                     html.Span("Limpiar", **{'data-i18n': 'footer.clear'}, className="footer-shortcut-text")
-                                                ]
+                                                ],
+                                                className="footer-shortcut-item"
                                             )
                                         ]
                                     )
@@ -208,7 +209,7 @@ def footer():
                                                 className="footer-authors"
                                             ),
                                         ],
-                                        className='col-lg-6 text-center'
+                                        className='col-lg-6 text-center text-lg-end'
                                     )
                                 ],
                                 className='row align-items-center footer-bottom-row'

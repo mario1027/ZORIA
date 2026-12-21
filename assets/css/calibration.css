@@ -443,19 +443,19 @@
    DUAL THEME — Calibration wizard dark mode overrides
    ============================================================================= */
 
-:not([data-theme="light"]) .cal-wizard-body {
+html:not([data-theme="light"]) .cal-wizard-body {
     background: var(--z-color-bg-primary, #0f172a) !important;
 }
 
-:not([data-theme="light"]) .cal-wizard-progress {
+html:not([data-theme="light"]) .cal-wizard-progress {
     background: var(--z-color-bg-card, #1e293b) !important;
     border-bottom-color: rgba(255, 255, 255, 0.07) !important;
 }
 
-:not([data-theme="light"]) .cal-wizard-body::-webkit-scrollbar-track {
+html:not([data-theme="light"]) .cal-wizard-body::-webkit-scrollbar-track {
     background: var(--z-color-bg-surface, #0f172a) !important;
 }
 
-:not([data-theme="light"]) .cal-wizard-body::-webkit-scrollbar-thumb {
+html:not([data-theme="light"]) .cal-wizard-body::-webkit-scrollbar-thumb {
     background: rgba(148, 163, 184, 0.3) !important;
 }

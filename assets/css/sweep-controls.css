@@ -224,7 +224,7 @@
 
 /* Plotly renderiza un <rect class="bg"> para el paper_bgcolor.
    Lo forzamos a heredar del tema en lugar del valor de la figura */
-:not([data-theme="light"]) .dash-graph svg.main-svg rect.bg {
+html:not([data-theme="light"]) .dash-graph svg.main-svg rect.bg {
     fill: #0D213A !important;
 }
 [data-theme="light"] .dash-graph svg.main-svg rect.bg {

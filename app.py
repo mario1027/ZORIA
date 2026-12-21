@@ -369,8 +369,8 @@ EXTERNAL_STYLESHEETS = [
 ]
 
 EXTERNAL_SCRIPTS = [
-    # Bootstrap 5 JS (local)
-    "/assets/vendor/js/bootstrap.bundle.min.js",
+    # Bootstrap 5 JS NO va aquí: Dash ya sirve assets/vendor/js/bootstrap.bundle.min.js.
+    # Cargarlo dos veces duplica sus manejadores y los toggles se abren y cierran a la vez.
     # SweetAlert2 para modales mejorados (local)
     "/assets/vendor/js/sweetalert2.all.min.js",
     # Notyf para notificaciones (local)
@@ -403,11 +403,12 @@ def register_global_connection_callbacks(app):
     Estos callbacks controlan la conexión/desconexión del dispositivo ADMX2001
     desde el sidebar, disponible en todas las páginas.
     """
-    from dash import Input, Output, State, ctx
+    from dash import Input, Output, State, ctx, no_update
     from dash.exceptions import PreventUpdate
     import serial.tools.list_ports
     import time
     from lib.device_state import device_state
+    from pages.common.sidebar import status_label
     from lib import ADMX2001
     from lib.utils import get_preferred_usb_serial_ports, is_likely_admx_port
     
@@ -429,10 +430,11 @@ def register_global_connection_callbacks(app):
         [Input('sidebar-quick-connect-btn', 'n_clicks'),
          Input('sidebar-disconnect-btn', 'n_clicks'),
          Input('auto-connect-on-start', 'data')],
-        State('autoconn-store', 'data'),
+        [State('autoconn-store', 'data'),
+         State('lang-store', 'data')],
         prevent_initial_call=True
     )
-    def sidebar_connection_handler(sidebar_quick_clicks, sidebar_disconnect_clicks, auto_start, autoconn_pref):
+    def sidebar_connection_handler(sidebar_quick_clicks, sidebar_disconnect_clicks, auto_start, autoconn_pref, lang):
         """
         Callback de conexión desde el sidebar (disponible globalmente):
         - Conexión rápida sidebar (sidebar-quick-connect-btn) 
@@ -442,6 +444,17 @@ def register_global_connection_callbacks(app):
         triggered = ctx.triggered_id
         logger.info(f"Sidebar connection handler triggered by: {triggered}, auto_start={auto_start}")
         
+        # Dash también dispara este callback al insertar el sidebar en cada página, con
+        # n_clicks vacío. Eso no es un clic: solo se refleja el estado, nunca se conecta.
+        clicks = {'sidebar-quick-connect-btn': sidebar_quick_clicks,
+                  'sidebar-disconnect-btn': sidebar_disconnect_clicks}
+        if triggered != 'auto-connect-on-start' and not clicks.get(triggered):
+            if device_state.is_connected and device_state.device is not None:
+                return (status_label("conn.connected", lang), "connection-pulse connected",
+                        device_state.port_info or "ADMX2001", False,
+                        no_update, no_update)
+            raise PreventUpdate
+
         # Ignorar auto-connect si ya se intentó anteriormente
         if triggered == 'auto-connect-on-start' and auto_connect_attempted['flag']:
             logger.info("Auto-connect ya fue intentado, ignorando ejecución duplicada")
@@ -452,31 +465,13 @@ def register_global_connection_callbacks(app):
             logger.info("Auto-connect omitido: preferencia del usuario desactivada")
             raise PreventUpdate
 
+        # No gastar el único intento si hay una sesión exclusiva en curso
+        if triggered == 'auto-connect-on-start' and not device_state.is_background_io_allowed():
+            raise PreventUpdate
+
         # Marcar que se intentó auto-connect
         if triggered == 'auto-connect-on-start':
             auto_connect_attempted['flag'] = True
-        
-        # Ignorar si auto_start es True pero no fue el trigger activo
-        # Esto evita re-ejecuciones cuando otros botones se presionan
-        # EXCEPCIÓN: permitir que la desconexión siempre proceda
-        if triggered != 'auto-connect-on-start' and triggered != 'sidebar-disconnect-btn' and auto_start is True:
-            # auto-connect-on-start está en True pero no fue quien disparó este callback
-            # Solo actualizar estado sin intentar conectar de nuevo
-            if device_state.is_connected and device_state.device is not None:
-                if device_state.is_background_io_allowed():
-                    is_conn, status_msg, port_info = device_state.verify_connection()
-                else:
-                    is_conn, status_msg, port_info = (
-                        device_state.is_connected,
-                        "Conectado",
-                        device_state.port_info,
-                    )
-                if is_conn:
-                    return ("Conectado", "connection-pulse connected",
-                            port_info if port_info else "ADMX2001",
-                            False, False, False)
-            return ("Desconectado", "connection-pulse disconnected",
-                    "ADMX2001", True, False, False)
         
         # Si ya está conectado y no es desconexión, mostrar estado
         if triggered != 'sidebar-disconnect-btn':
@@ -490,7 +485,7 @@ def register_global_connection_callbacks(app):
                         device_state.port_info,
                     )
                 if is_conn:
-                    return ("Conectado", "connection-pulse connected",
+                    return (status_label("conn.connected", lang), "connection-pulse connected",
                             port_info if port_info else "ADMX2001",
                             False, False, False)
         
@@ -501,12 +496,12 @@ def register_global_connection_callbacks(app):
                     device_state.device.close()
                 device_state.set_device(None, False)
                 logger.info("Dispositivo desconectado")
-                return ("Desconectado", "connection-pulse disconnected",
+                return (status_label("conn.disconnected", lang), "connection-pulse disconnected",
                         "ADMX2001", True, False, False)
             except Exception as e:
                 logger.error(f"Error desconectando: {e}")
                 # NO activar error modal - desconexión fallida no es crítica
-                return ("Error", "connection-pulse error",
+                return (status_label("conn.error", lang), "connection-pulse error",
                         "ADMX2001", True, False, False)
         
         # ===== CONEXIÓN RÁPIDA / AUTO =====
@@ -520,13 +515,13 @@ def register_global_connection_callbacks(app):
             
             if not device_state.is_background_io_allowed():
                 logger.warning("Sesión exclusiva activa, omitiendo autoconexión")
-                return ("Ocupado", "connection-pulse disconnected",
+                return (status_label("conn.busy", lang), "connection-pulse disconnected",
                         "ADMX2001", True, False, False)
 
             # Adquirir lock para evitar conexiones simultáneas
             if not device_state._operation_lock.acquire(blocking=False):
                 logger.warning("Otra operación en curso, saltando intento de conexión")
-                return ("Ocupado", "connection-pulse disconnected",
+                return (status_label("conn.busy", lang), "connection-pulse disconnected",
                         "ADMX2001", True, False, False)
             
             try:
@@ -536,7 +531,7 @@ def register_global_connection_callbacks(app):
                 
                 if not usb_ports:
                     logger.warning("No hay puertos USB disponibles")
-                    return ("Sin puertos USB", "connection-pulse disconnected",
+                    return (status_label("conn.no_ports", lang), "connection-pulse disconnected",
                             "ADMX2001", True, False, False)
                 
                 logger.info(f"Puertos USB detectados: {[p.device for p in usb_ports]}")
@@ -547,7 +542,7 @@ def register_global_connection_callbacks(app):
 
                 if not ports_to_try:
                     logger.warning("No se encontró adaptador USB TTL232R-3V3")
-                    return ("No detectado", "connection-pulse disconnected",
+                    return (status_label("conn.not_detected", lang), "connection-pulse disconnected",
                             "TTL232R-3V3", True, False, False)
 
                 logger.info(
@@ -574,7 +569,7 @@ def register_global_connection_callbacks(app):
                             dev.set_tdelay(0)
                             device_state.set_device(dev, True)
                             logger.info(f"Conectado a {p.device}")
-                            return ("Conectado", "connection-pulse connected",
+                            return (status_label("conn.connected", lang), "connection-pulse connected",
                                     p.device, False, False, True)
                         else:
                             dev.close()
@@ -583,21 +578,21 @@ def register_global_connection_callbacks(app):
                         continue
                 
                 logger.warning("No se encontró dispositivo ADMX2001")
-                return ("No detectado", "connection-pulse disconnected",
+                return (status_label("conn.not_detected", lang), "connection-pulse disconnected",
                         "ADMX2001", True,
                         is_manual_quick_connect and attempted_candidate_connection,
                         False)
                 
             except Exception as e:
                 logger.error(f"Error autoconnect: {e}")
-                return ("Error", "connection-pulse error",
+                return (status_label("conn.error", lang), "connection-pulse error",
                         "ADMX2001", True, False, False)
             
             finally:
                 # Liberar lock de operación
                 device_state._operation_lock.release()
         
-        return ("Desconectado", "connection-pulse disconnected",
+        return (status_label("conn.disconnected", lang), "connection-pulse disconnected",
                 "ADMX2001", True, False, False)
 
     # =========================================================================
@@ -609,9 +604,10 @@ def register_global_connection_callbacks(app):
          Output('sidebar-device-port', 'children', allow_duplicate=True),
          Output('sidebar-disconnect-btn', 'disabled', allow_duplicate=True)],
         Input('connection-monitor-interval', 'n_intervals'),
+        State('lang-store', 'data'),
         prevent_initial_call=True
     )
-    def monitor_connection_health(n_intervals):
+    def monitor_connection_health(n_intervals, lang):
         """
         Monitorea activamente la salud de la conexión cada 5 segundos.
         Verifica que el dispositivo siga respondiendo y actualiza el badge y sidebar.
@@ -628,18 +624,18 @@ def register_global_connection_callbacks(app):
             
             if is_conn:
                 # Dispositivo conectado y respondiendo
-                return ("Conectado", "connection-pulse connected",
+                return (status_label("conn.connected", lang), "connection-pulse connected",
                         port if port else "ADMX2001", False)
             else:
                 # Dispositivo no responde, actualizar estado
                 if status_msg == "Puerto cerrado":
-                    return ("Error", "connection-pulse error",
-                            "Puerto cerrado", True)
+                    return (status_label("conn.error", lang), "connection-pulse error",
+                            status_label("conn.port_closed", lang), True)
                 elif status_msg == "Sin respuesta":
-                    return ("Sin respuesta", "connection-pulse error",
-                            "Sin respuesta", True)
+                    return (status_label("conn.no_response", lang), "connection-pulse error",
+                            status_label("conn.no_response", lang), True)
                 else:
-                    return ("Desconectado", "connection-pulse disconnected",
+                    return (status_label("conn.disconnected", lang), "connection-pulse disconnected",
                             "ADMX2001", True)
         
         except Exception as e:
@@ -649,25 +645,27 @@ def register_global_connection_callbacks(app):
     # =========================================================================
     # AUTO-CONNECT TRIGGER - Activa auto-conexión al iniciar
     # =========================================================================
-    @app.callback(
+    # Los intervals son globales pero el sidebar llega con la página. Si disparan antes,
+    # Dash avisa de componentes inexistentes y se pierde la auto-conexión; por eso se
+    # espera a que el sidebar exista. Se decide una sola vez por carga del navegador.
+    app.clientside_callback(
+        """
+        function(n, autoconn_pref) {
+            var no = window.dash_clientside.no_update;
+            if (!n || window._zoriaSidebarReady ||
+                !document.getElementById('sidebar-quick-connect-btn')) {
+                return [no, no];
+            }
+            window._zoriaSidebarReady = true;
+            return [autoconn_pref === false ? no : true, false];
+        }
+        """,
         Output('auto-connect-on-start', 'data'),
+        Output('connection-monitor-interval', 'disabled'),
         Input('ports-interval', 'n_intervals'),
         State('autoconn-store', 'data'),
         prevent_initial_call=True
     )
-    def trigger_auto_connect(n_intervals, autoconn_pref):
-        """Trigger para auto-conexión al iniciar (solo una vez)"""
-        if not device_state.is_background_io_allowed():
-            raise PreventUpdate
-        if n_intervals == 1 and not device_state.is_connected:
-            # Respetar preferencia del usuario; si el store nunca fue configurado
-            # (None o False por defecto), igualmente intentar conectar
-            if autoconn_pref is False:
-                logger.info("Auto-connect desactivado por preferencia del usuario")
-                raise PreventUpdate
-            logger.info("Activando auto-connect al inicio (n_intervals=1)")
-            return True
-        raise PreventUpdate
 
 
 def register_global_terminal_callbacks(app):
@@ -2845,7 +2843,7 @@ def create_app() -> DashSPA:
             dcc.Store(id='spa-bootstrap-route'),
             dcc.Interval(id='spa-bootstrap-interval', interval=50, max_intervals=1, n_intervals=0),
             dcc.Interval(id='ports-interval', interval=2000, n_intervals=0),  # Detección de puertos
-            dcc.Interval(id='connection-monitor-interval', interval=5000, n_intervals=0),  # Monitor activo de conexión (cada 5s)
+            dcc.Interval(id='connection-monitor-interval', interval=5000, n_intervals=0, disabled=True),  # Monitor activo de conexión (cada 5s)
             # Terminal global
             global_terminal_component(),
             original_layout

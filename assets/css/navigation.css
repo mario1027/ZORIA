@@ -1188,12 +1188,12 @@ body {
 }
 
 /* DARK MODE: icono luna en modo oscuro debe verse */
-:not([data-theme="light"]) #theme-toggle-btn {
+html:not([data-theme="light"]) #theme-toggle-btn {
     border-color: rgba(148, 163, 184, 0.3) !important;
     color: rgba(148, 163, 184, 0.8) !important;
 }
 
-:not([data-theme="light"]) #theme-toggle-btn:hover {
+html:not([data-theme="light"]) #theme-toggle-btn:hover {
     border-color: rgba(148, 163, 184, 0.5) !important;
     color: #f8fafc !important;
     background-color: rgba(148, 163, 184, 0.1) !important;

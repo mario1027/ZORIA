@@ -7,6 +7,13 @@ from dash_spa import prefix
 from .dropdown_folder_aoi import DropdownFolderContext, DropdownFolderAIO, SidebarNavItem, dropdownFolderEntry
 from ..icons.hero import ICON
 from .mobile_nav import mobileSidebarHeader
+from lib.i18n import t
+
+
+def status_label(key: str, lang: str = None):
+    """Texto de estado de conexión: sale ya traducido y se retraduce al cambiar de idioma."""
+    return html.Span(t(key, lang), **{'data-i18n': key})
+
 
 SIDEBAR_ITEMS = [
     {"text": "Dashboard",     "icon": ICON.CHART_PIE, "href": "/",            "i18n": "nav.dashboard"},
@@ -83,7 +90,7 @@ def connection_panel():
                 ], className="connection-indicator-wrapper"),
                 html.Div([
                     html.Span(
-                        "Desconectado",
+                        status_label('conn.disconnected'),
                         className="connection-status-text fw-bold",
                         id="sidebar-connection-text",
                     ),

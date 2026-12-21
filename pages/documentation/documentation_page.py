@@ -1054,7 +1054,7 @@ def content_matematica_background():
     return html.Div([
         html.Div([
             html.H3([
-                html.I(className="fas fa-square-root-alt me-3", style={'color': 'var(--z-color-primary)'}),
+                html.I(className="fas fa-superscript me-3", style={'color': 'var(--z-color-primary)'}),
                 html.Span("Matemática Background: Hardware + Software", **{'data-i18n': 'doc.section.math'})
             ], className="mb-3 fw-bold", style={'color': 'var(--z-color-text-primary)'}),
             html.P([
@@ -1694,7 +1694,7 @@ def content_calibracion():
                     html.Ul([
                         html.Li([html.Strong("Resistencia patrón: "), "Conectar resistencia de calibración entre terminales H y L"]),
                         html.Li([html.Strong("Valor mostrado: "), "El wizard muestra el valor configurado en pantalla grande (ej: ", html.Code("1000 Ω"), ")"]),
-                        html.Li([html.I(className="fas fa-diagram-project me-1"), "Diagrama interactivo con símbolo de resistencia"]),
+                        html.Li([html.I(className="fas fa-project-diagram me-1"), "Diagrama interactivo con símbolo de resistencia"]),
                         html.Li([html.Strong(" Medición automática: "), "El sistema mide automáticamente R y X de la carga"]),
                         html.Li("Presionar \"Ejecutar Load\" → resultados en tiempo real"),
                         html.Li([html.I(className="fas fa-check-circle me-1", style={'color': 'var(--z-color-success)'}), "Muestra valores medidos: R real, X reactiva"])
@@ -2966,7 +2966,7 @@ DOC_SECTIONS = [
     ('inicio', 'fa-rocket', 'Inicio rápido'),
     ('hardware', 'fa-microchip', 'Hardware'),
     ('software', 'fa-laptop-code', 'Software'),
-    ('matematica', 'fa-square-root-alt', 'Matemática'),
+    ('matematica', 'fa-superscript', 'Matemática'),
     ('calibracion', 'fa-balance-scale', 'Calibración'),
     ('cli', 'fa-terminal', 'CLI'),
     ('firmware', 'fa-microchip', 'Firmware'),
@@ -3121,7 +3121,7 @@ def content_overview():
 
         html.Div([
             feature_card(
-                "fas fa-wave-square", "Barrido de frecuencia",
+                "fas fa-signal", "Barrido de frecuencia",
                 "Realiza sweeps logarítmicos y lineales desde 1 Hz hasta 300 kHz. "
                 "Streaming en tiempo real punto-a-punto directamente desde el dispositivo.",
                 "#3b82f6"
@@ -3151,7 +3151,7 @@ def content_overview():
                 "#ef4444"
             ),
             feature_card(
-                "fas fa-file-csv", "Importar / Exportar CSV",
+                "fas fa-file-alt", "Importar / Exportar CSV",
                 "Carga y guarda mediciones en formato CSV compatible con Excel, MATLAB, "
                 "Python/Pandas y herramientas SPICE. Superposición de múltiples archivos.",
                 "#06b6d4"
@@ -3930,6 +3930,11 @@ def register_callbacks(app):
             setTimeout(function() {
                 var layout = document.querySelector('.doc-layout');
                 if (!layout) return;
+                // Solo se desplaza si cambia la pestaña. Al cargar no (ocultaría la cabecera
+                // y el buscador), y Dash puede disparar esto dos veces con la misma pestaña.
+                var previous = layout.dataset.lastTab;
+                layout.dataset.lastTab = activeTab;
+                if (!previous || previous === activeTab) return;
                 var top = layout.getBoundingClientRect().top + window.pageYOffset - 20;
                 window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
             }, 80);

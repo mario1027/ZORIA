@@ -147,7 +147,7 @@ def test_device_connection(port: str, baudrate: int = 115200, timeout: float = 2
         True si se detecta un ADMX2001, False en caso contrario.
     
     Example:
-        >>> if test_device_connection('/dev/ttyUSB0'):
+        >>> if test_device_connection('/dev/ttyUSB0'):  # o 'COM3' en Windows
         ...     print("ADMX2001 detectado")
     """
     try:

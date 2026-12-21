@@ -97,9 +97,6 @@ def language_section():
         # Hint
         html.P('', className='text-muted small mt-3 mb-0',
                **{'data-i18n': 'config.save_hint'}),
-        # Indicador de cambios pendientes (oculto hasta que se modifica)
-        html.Div(id='cfg-unsaved-indicator', className='mt-2',
-                 style={'display': 'none'}),
     )
 
 
@@ -121,13 +118,13 @@ def preferences_section():
                     html.Span('', className='theme-option__label',
                               **{'data-i18n': 'config.theme_dark'}),
                 ], id='cfg-theme-dark-btn', className='theme-option',
-                   n_clicks=0, **{'data-theme': 'dark'}, type='button'),
+                   n_clicks=0, **{'data-theme-option': 'dark'}, type='button'),
                 html.Button([
                     html.I(className="fas fa-sun theme-option__icon d-block"),
                     html.Span('', className='theme-option__label',
                               **{'data-i18n': 'config.theme_light'}),
                 ], id='cfg-theme-light-btn', className='theme-option',
-                   n_clicks=0, **{'data-theme': 'light'}, type='button'),
+                   n_clicks=0, **{'data-theme-option': 'light'}, type='button'),
             ], className='theme-toggle-options'),
         ], className='mb-4'),
 
@@ -139,13 +136,13 @@ def preferences_section():
                     html.I(className='fas fa-check me-2'),
                     html.Span('', **{'data-i18n': 'config.autoconn_on'}),
                 ], id='cfg-autoconn-on',
-                   className='btn btn-sm btn-outline-success me-2', n_clicks=0),
+                   className='btn btn-sm btn-outline-success', n_clicks=0),
                 html.Button([
                     html.I(className='fas fa-times me-2'),
                     html.Span('', **{'data-i18n': 'config.autoconn_off'}),
                 ], id='cfg-autoconn-off',
                    className='btn btn-sm btn-outline-secondary', n_clicks=0),
-            ]),
+            ], className='d-flex flex-wrap gap-2'),
             html.Div(id='cfg-prefs-feedback', className='mt-3'),
         ]),
     )
@@ -161,7 +158,7 @@ layout = html.Div([
 
     html.Main([
         html.Div(className="config-page container-fluid px-4 pb-5", children=[
-            html.Div(className="config-hero row align-items-center mb-4", children=[
+            html.Div(className="config-hero row flex-nowrap align-items-center mb-4", children=[
                 html.Div(className="col-auto", children=[
                     html.Div(html.I(className="fas fa-sliders-h"), className="config-hero-icon"),
                 ]),
@@ -217,7 +214,7 @@ def register_callbacks(app):
             return [
                 saved_lang    || 'es',
                 saved_theme   || 'dark',
-                saved_autoconn != null ? saved_autoconn : false
+                saved_autoconn != null ? saved_autoconn : true
             ];
         }
         """,
@@ -249,7 +246,7 @@ def register_callbacks(app):
         return (
             saved_lang or 'es',
             saved_theme or 'dark',
-            saved_autoconn if saved_autoconn is not None else False,
+            saved_autoconn if saved_autoconn is not None else True,
         )
 
     # ──────────────────────────────────────────────────────────────────────────
@@ -279,7 +276,7 @@ def register_callbacks(app):
             var lang    = pending_lang    || saved_lang    || 'es';
             var theme   = pending_theme   || saved_theme   || 'dark';
             var autoconn = pending_autoconn != null ? pending_autoconn
-                         : (saved_autoconn != null ? saved_autoconn : false);
+                         : (saved_autoconn != null ? saved_autoconn : true);
 
             /* ── Tarjetas de idioma ── */
             document.querySelectorAll('.lang-card').forEach(function(btn) {
@@ -290,15 +287,15 @@ def register_callbacks(app):
             /* ── Botones de tema ── */
             document.querySelectorAll('.theme-option').forEach(function(btn) {
                 btn.classList.toggle('theme-option--active',
-                    btn.getAttribute('data-theme') === theme);
+                    btn.getAttribute('data-theme-option') === theme);
             });
 
             /* ── Botones de autoconn ── */
             var btnOn  = document.getElementById('cfg-autoconn-on');
             var btnOff = document.getElementById('cfg-autoconn-off');
             if (btnOn)  btnOn.className  = autoconn
-                ? 'btn btn-sm btn-success me-2'
-                : 'btn btn-sm btn-outline-success me-2';
+                ? 'btn btn-sm btn-success'
+                : 'btn btn-sm btn-outline-success';
             if (btnOff) btnOff.className = autoconn
                 ? 'btn btn-sm btn-outline-secondary'
                 : 'btn btn-sm btn-secondary';
@@ -306,7 +303,7 @@ def register_callbacks(app):
             /* ── Indicador de cambios sin guardar ── */
             var changed = (lang !== (saved_lang || 'es'))
                        || (theme !== (saved_theme || 'dark'))
-                       || (autoconn !== !!(saved_autoconn));
+                       || (autoconn !== (saved_autoconn != null ? saved_autoconn : true));
             var indicator = document.getElementById('cfg-unsaved-indicator');
             if (indicator) {
                 indicator.style.display = changed ? 'block' : 'none';
@@ -387,7 +384,7 @@ def register_callbacks(app):
             raise PreventUpdate
         lang    = p_lang    or s_lang    or 'es'
         theme   = p_theme   or s_theme   or 'dark'
-        autoconn = p_autoconn if p_autoconn is not None else (s_autoconn or False)
+        autoconn = next((v for v in (p_autoconn, s_autoconn) if v is not None), True)
         feedback = html.Div([
             html.I(className='fas fa-check-circle me-2 text-success'),
             html.Span('', **{'data-i18n': 'config.save_ok'}),

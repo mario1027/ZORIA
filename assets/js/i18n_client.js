@@ -463,17 +463,17 @@
     try { theme = JSON.parse(localStorage.getItem('theme-store')); } catch (e) {}
     if (!theme) return;
     document.querySelectorAll('.theme-option').forEach(function (btn) {
-      btn.classList.toggle('theme-option--active', btn.getAttribute('data-theme') === theme);
+      btn.classList.toggle('theme-option--active', btn.getAttribute('data-theme-option') === theme);
     });
   }
 
   /* ── 3b. Sincronizar botones de autoconn ────────────────────────────────── */
   function _syncAutoconnButtons() {
-    var isOn = false;
-    try { isOn = !!JSON.parse(localStorage.getItem('autoconn-store')); } catch (e) {}
+    var isOn = true;
+    try { isOn = JSON.parse(localStorage.getItem('autoconn-store')) !== false; } catch (e) {}
     var btnOn  = document.getElementById('cfg-autoconn-on');
     var btnOff = document.getElementById('cfg-autoconn-off');
-    if (btnOn)  btnOn.className  = isOn ? 'btn btn-sm btn-success me-2'      : 'btn btn-sm btn-outline-success me-2';
+    if (btnOn)  btnOn.className  = isOn ? 'btn btn-sm btn-success' : 'btn btn-sm btn-outline-success';
     if (btnOff) btnOff.className = isOn ? 'btn btn-sm btn-outline-secondary' : 'btn btn-sm btn-secondary';
   }
 

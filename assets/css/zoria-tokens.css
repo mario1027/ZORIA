@@ -499,7 +499,6 @@ p, li, label, .form-label, .form-check-label, legend {
 }
 
 .text-muted,
-.text-muted!important,
 small.text-muted,
 .text-secondary {
     color: var(--z-color-text-secondary) !important;
@@ -839,13 +838,13 @@ hr {
 }
 
 /* El Volt CSS usa .bg-white para algunos contenedores — override en dark */
-:not([data-theme="light"]) .bg-white {
+html:not([data-theme="light"]) .bg-white {
     background-color: var(--z-color-bg-card) !important;
     color: var(--z-color-text-primary) !important;
 }
 
 /* Texto muted en dark mode con contraste adecuado */
-:not([data-theme="light"]) .text-dark {
+html:not([data-theme="light"]) .text-dark {
     color: var(--z-color-text-primary) !important;
 }
 

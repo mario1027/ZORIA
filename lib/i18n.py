@@ -9,6 +9,8 @@ Uso:
 
 from typing import Dict
 
+from flask import g, has_app_context
+
 DEFAULT_LANG = 'es'
 
 # ── Metadatos de los idiomas disponibles ──────────────────────────────────────
@@ -99,6 +101,11 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
     'dash.import':         {'es': 'Importar CSV',      'en': 'Import CSV',    'pt': 'Importar CSV',    'zh': '导入CSV',    'ru': 'Импорт CSV',    'de': 'CSV importieren'},
     'dash.config':         {'es': 'Configuración',     'en': 'Configuration', 'pt': 'Configuração',    'zh': '配置',       'ru': 'Настройки',     'de': 'Konfiguration'},
     'dash.gain':           {'es': 'Ganancia',          'en': 'Gain',          'pt': 'Ganho',           'zh': '增益',       'ru': 'Усиление',      'de': 'Verstärkung'},
+    'dash.gain_ch0':       {'es': 'Ganancia CH0 (V)',  'en': 'Gain CH0 (V)',  'pt': 'Ganho CH0 (V)',   'zh': '增益 CH0 (V)', 'ru': 'Усиление CH0 (V)', 'de': 'Verstärkung CH0 (V)'},
+    'dash.gain_ch1':       {'es': 'Ganancia CH1 (I)',  'en': 'Gain CH1 (I)',  'pt': 'Ganho CH1 (I)',   'zh': '增益 CH1 (I)', 'ru': 'Усиление CH1 (I)', 'de': 'Verstärkung CH1 (I)'},
+    'dash.gain_ch0_hint':  {'es': 'Voltaje, 0-3, fijo', 'en': 'Voltage, 0-3, fixed', 'pt': 'Tensão, 0-3, fixo', 'zh': '电压，0-3，固定', 'ru': 'Напряжение, 0-3, фикс.', 'de': 'Spannung, 0-3, fest'},
+    'dash.gain_ch1_hint':  {'es': 'Corriente, 0-3, fijo', 'en': 'Current, 0-3, fixed', 'pt': 'Corrente, 0-3, fixo', 'zh': '电流，0-3，固定', 'ru': 'Ток, 0-3, фикс.', 'de': 'Strom, 0-3, fest'},
+    'dash.gain_fixed_note': {'es': 'La ganancia no cambia durante el barrido.', 'en': 'Gain does not change during the sweep.', 'pt': 'O ganho não muda durante a varredura.', 'zh': '扫描期间增益不变。', 'ru': 'Усиление не меняется во время развёртки.', 'de': 'Verstärkung ändert sich während des Sweeps nicht.'},
     'dash.average':        {'es': 'Promedio',          'en': 'Average',       'pt': 'Média',           'zh': '平均',       'ru': 'Среднее',       'de': 'Mittelwert'},
     'dash.points':         {'es': 'Puntos',            'en': 'Points',        'pt': 'Pontos',          'zh': '点数',       'ru': 'Точки',         'de': 'Punkte'},
     'dash.running_sweep':  {'es': 'Ejecutando barrido de frecuencia...',
@@ -233,7 +240,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
     'config.tdelay':           {'es': 'Retardo de disparo (ms)','en': 'Trigger delay (ms)','pt': 'Atraso de disparo (ms)','zh': '触发延迟 (ms)','ru': 'Задержка триггера (мс)','de': 'Triggerverzögerung (ms)'},
     'config.gain':             {'es': 'Ganancia',         'en': 'Gain',           'pt': 'Ganho',           'zh': '增益',       'ru': 'Усиление',      'de': 'Verstärkung'},
     'config.apply_settings':   {'es': 'Aplicar ajustes',  'en': 'Apply settings', 'pt': 'Aplicar configurações','zh': '应用设置','ru': 'Применить настройки','de': 'Einstellungen anwenden'},
-    'config.chart_theme':      {'es': 'Tema de gráficos', 'en': 'Chart theme',    'pt': 'Tema de gráficos','zh': '图表主题',   'ru': 'Тема графиков', 'de': 'Diagramm-Thema'},
+    'config.chart_theme':      {'es': 'Tema de la aplicación', 'en': 'App theme', 'pt': 'Tema do aplicativo', 'zh': '应用主题', 'ru': 'Тема приложения', 'de': 'App-Design'},
     'config.theme_dark':       {'es': 'Oscuro',           'en': 'Dark',           'pt': 'Escuro',          'zh': '深色',       'ru': 'Тёмная',        'de': 'Dunkel'},
     'config.theme_light':      {'es': 'Claro',            'en': 'Light',          'pt': 'Claro',           'zh': '浅色',       'ru': 'Светлая',       'de': 'Hell'},
     'config.autoconn':         {'es': 'Auto-conexión al iniciar','en': 'Auto-connect on startup','pt': 'Conexão automática ao iniciar','zh': '启动时自动连接','ru': 'Автоподключение при запуске','de': 'Autoverbindung beim Start'},
@@ -604,6 +611,27 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
     'conn.not_detected_warn':  {'es': 'No detectado',   'en': 'Not detected', 'pt': 'Não detectado',  'zh': '未检测到',  'ru': 'Не обнаружен','de': 'Nicht erkannt'},
     'conn.no_ttl232r':         {'es': 'No se detectó USB TTL232R-3V3', 'en': 'USB TTL232R-3V3 not detected', 'pt': 'USB TTL232R-3V3 não detectado', 'zh': '未检测到 USB TTL232R-3V3', 'ru': 'USB TTL232R-3V3 не обнаружен', 'de': 'USB TTL232R-3V3 nicht erkannt'},
 
+    # ── Ventana de conexión ───────────────────────────────────────────────
+    'conn.open_failed': {'es': 'no se pudo abrir el puerto', 'en': 'could not open port', 'pt': 'não foi possível abrir a porta', 'zh': '无法打开端口', 'ru': 'не удалось открыть порт', 'de': 'Port konnte nicht geöffnet werden'},
+
+    # ── Nombres de circuitos del simulador (por término en español) ────────
+    'circuit.real_header': {'es': 'CIRCUITOS REALES (CON PARÁSITOS)', 'en': 'REAL CIRCUITS (WITH PARASITICS)', 'pt': 'CIRCUITOS REAIS (COM PARASITAS)', 'zh': '实际电路（含寄生参数）', 'ru': 'РЕАЛЬНЫЕ ЦЕПИ (С ПАРАЗИТНЫМИ ЭЛЕМЕНТАМИ)', 'de': 'REALE SCHALTUNGEN (MIT PARASITEN)'},
+    'circuit.ideal_header': {'es': 'CIRCUITOS IDEALES', 'en': 'IDEAL CIRCUITS', 'pt': 'CIRCUITOS IDEAIS', 'zh': '理想电路', 'ru': 'ИДЕАЛЬНЫЕ ЦЕПИ', 'de': 'IDEALE SCHALTUNGEN'},
+    'circuit.single_real': {'es': 'Componentes Individuales Reales', 'en': 'Real Single Components', 'pt': 'Componentes Individuais Reais', 'zh': '实际单个元件', 'ru': 'Реальные отдельные элементы', 'de': 'Reale Einzelbauteile'},
+    'circuit.single': {'es': 'Componentes Individuales', 'en': 'Single Components', 'pt': 'Componentes Individuais', 'zh': '单个元件', 'ru': 'Отдельные элементы', 'de': 'Einzelbauteile'},
+    'circuit.series_real': {'es': 'en Serie Real', 'en': 'Series (real)', 'pt': 'em Série Real', 'zh': '串联（实际）', 'ru': 'последовательно (реальная)', 'de': 'in Reihe (real)'},
+    'circuit.parallel_real': {'es': 'en Paralelo Real', 'en': 'Parallel (real)', 'pt': 'em Paralelo Real', 'zh': '并联（实际）', 'ru': 'параллельно (реальная)', 'de': 'parallel (real)'},
+    'circuit.series': {'es': 'en Serie', 'en': 'Series', 'pt': 'em Série', 'zh': '串联', 'ru': 'последовательно', 'de': 'in Reihe'},
+    'circuit.parallel': {'es': 'en Paralelo', 'en': 'Parallel', 'pt': 'em Paralelo', 'zh': '并联', 'ru': 'параллельно', 'de': 'parallel'},
+    'circuit.resistor_real': {'es': 'Resistor Real', 'en': 'Real Resistor', 'pt': 'Resistor Real', 'zh': '实际电阻', 'ru': 'Реальный резистор', 'de': 'Realer Widerstand'},
+    'circuit.inductor_real': {'es': 'Inductor Real', 'en': 'Real Inductor', 'pt': 'Indutor Real', 'zh': '实际电感', 'ru': 'Реальная катушка', 'de': 'Reale Spule'},
+    'circuit.capacitor_real': {'es': 'Capacitor Real', 'en': 'Real Capacitor', 'pt': 'Capacitor Real', 'zh': '实际电容', 'ru': 'Реальный конденсатор', 'de': 'Realer Kondensator'},
+    'circuit.resistor': {'es': 'Resistor', 'en': 'Resistor', 'pt': 'Resistor', 'zh': '电阻', 'ru': 'Резистор', 'de': 'Widerstand'},
+    'circuit.inductor': {'es': 'Inductor', 'en': 'Inductor', 'pt': 'Indutor', 'zh': '电感', 'ru': 'Катушка', 'de': 'Spule'},
+    'circuit.capacitor': {'es': 'Capacitor', 'en': 'Capacitor', 'pt': 'Capacitor', 'zh': '电容', 'ru': 'Конденсатор', 'de': 'Kondensator'},
+    'circuit.parasitics': {'es': 'parásitos', 'en': 'parasitics', 'pt': 'parasitas', 'zh': '寄生', 'ru': 'паразитные', 'de': 'Parasiten'},
+    'circuit.real_plural': {'es': 'Reales', 'en': '(real)', 'pt': 'Reais', 'zh': '（实际）', 'ru': '(реальные)', 'de': '(real)'},
+
     # ── Sweep completion messages with parameters ──────────────────────────────────
     'dash.sweep_completed_points': {'es': 'Barrido completado: {n} puntos', 'en': 'Sweep completed: {n} points', 'pt': 'Varredura concluída: {n} pontos', 'zh': '扫描完成：{n} 点', 'ru': 'Развёртка завершена: {n} точек', 'de': 'Sweep abgeschlossen: {n} Punkte'},
     'dash.trigger_completed':      {'es': 'Trigger completado: {n} barridos ({pts} puntos en el último)', 'en': 'Trigger completed: {n} sweeps ({pts} points in last)', 'pt': 'Trigger concluído: {n} varreduras ({pts} pontos no último)', 'zh': '触发完成：{n} 次扫描（最后一次 {pts} 点）', 'ru': 'Триггер завершён: {n} развёрток ({pts} точек в последней)', 'de': 'Trigger abgeschlossen: {n} Sweeps ({pts} Punkte im letzten)'},
@@ -630,16 +658,39 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
 }
 
 
-def t(key: str, lang: str = DEFAULT_LANG) -> str:
+def use_lang(lang: str) -> None:
     """
-    Devuelve la traducción de `key` para el idioma `lang`.
+    Fija el idioma de la petición en curso: desde aquí, `t(key)` sin idioma lo usa.
+    Vive en flask.g, así que cada petición (y cada pestaña) tiene el suyo.
+    """
+    if has_app_context():
+        g.zoria_lang = lang
+
+
+def _request_lang() -> str:
+    return (g.get('zoria_lang') if has_app_context() else None) or DEFAULT_LANG
+
+
+def t(key: str, lang: str = None) -> str:
+    """
+    Devuelve la traducción de `key` para el idioma `lang` (por defecto, el de la petición).
     Si el idioma no existe, cae a español.
     Si la clave no existe, devuelve la clave entre corchetes (útil para debug).
     """
     entry = TRANSLATIONS.get(key)
     if entry is None:
         return f'[{key}]'
+    lang = lang or _request_lang()
     return entry.get(lang) or entry.get(DEFAULT_LANG) or f'[{key}]'
+
+
+def translate_circuit(name: str) -> str:
+    """Traduce un nombre de circuito del simulador sustituyendo sus términos en español."""
+    for key, entry in TRANSLATIONS.items():     # van de más largo a más corto
+        if key.startswith('circuit.') and entry['es'] in name:
+            left, right = name.split(entry['es'], 1)
+            return left + t(key) + translate_circuit(right)
+    return name
 
 
 def get_all_for_lang(lang: str) -> Dict[str, str]:

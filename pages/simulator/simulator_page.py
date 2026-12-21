@@ -9,6 +9,7 @@ import plotly.graph_objects as go
 import numpy as np
 
 from pages.simulator.components import (
+    CIRCUIT_OPTIONS,
     circuit_selector_card,
     resistance_input_card,
     inductance_input_card,
@@ -25,6 +26,7 @@ from pages.common.footer import footer
 from pages.common.terminal_component import global_terminal_component
 from pages.common.floating_terminal_button import floating_terminal_button
 from lib.design_tokens import get_theme as get_design_theme
+from lib.i18n import t as i18n_t, translate_circuit, use_lang
 
 # Función helper para prints seguros (maneja BrokenPipeError)
 def safe_print(message):
@@ -91,10 +93,10 @@ layout = html.Div([
                         html.Div([
                             html.Div([
                                 circuit_selector_card(),
-                                html.Div(className="row g-3 mt-1", children=[
-                                    html.Div(className="col-md-4", children=[resistance_input_card()]),
-                                    html.Div(className="col-md-4", children=[inductance_input_card()]),
-                                    html.Div(className="col-md-4", children=[capacitance_input_card()])
+                                html.Div(className="sim-components", children=[
+                                    resistance_input_card(),
+                                    inductance_input_card(),
+                                    capacitance_input_card()
                                 ])
                             ], className="col-lg-8 mb-4"),
                             
@@ -176,6 +178,15 @@ def register_simulator_callbacks(app):
         return desc, formula, r_style, l_style, c_style
 
     @app.callback(
+        Output('circuit-type', 'options'),
+        Input('lang-store', 'data'),
+        prevent_initial_call=False,
+    )
+    def translate_circuit_options(lang):
+        use_lang(lang)
+        return [{**opt, 'label': translate_circuit(opt['label'])} for opt in CIRCUIT_OPTIONS]
+
+    @app.callback(
         Output("calculate-btn", "n_clicks"),
         [Input("circuit-type", "value")],
         prevent_initial_call=True
@@ -197,10 +208,12 @@ def register_simulator_callbacks(app):
          Input("freq-start", "value"),
          Input("freq-end", "value"),
          Input("freq-points", "value"),
-         Input("theme-store", "data")],
+         Input("theme-store", "data"),
+         Input("lang-store", "data")],
         prevent_initial_call=False
     )
-    def calculate_impedance(n_clicks, circuit_type, R, L, C, f_start, f_end, n_points, theme_data):
+    def calculate_impedance(n_clicks, circuit_type, R, L, C, f_start, f_end, n_points, theme_data, lang):
+        use_lang(lang)
         safe_print(f" BOTÓN PRESIONADO: n_clicks = {n_clicks}")
         safe_print(f"Datos recibidos: circuit_type={circuit_type}, R={R}, L={L}, C={C}")
 
@@ -236,13 +249,14 @@ def register_simulator_callbacks(app):
             nyquist_data = calc.get_nyquist_data(Z)
 
             t = get_design_theme(theme)
+            circuit_name = translate_circuit(CIRCUIT_INFO[circuit_type]['name'])
 
             bode_fig = go.Figure()
             bode_fig.add_trace(go.Scatter(
                 x=bode_data["frequencies"],
                 y=bode_data["magnitude_db"],
                 mode="lines",
-                name="Magnitud |Z|",
+                name=f"{i18n_t('dash.magnitude')} |Z|",
                 line=dict(color=t['chart_magnitude'], width=2),
                 yaxis="y1"
             ))
@@ -250,19 +264,20 @@ def register_simulator_callbacks(app):
                 x=bode_data["frequencies"],
                 y=bode_data["phase_deg"],
                 mode="lines",
-                name="Fase φ",
+                name=f"{i18n_t('chart.hover_phase')} φ",
                 line=dict(color=t['chart_phase'], width=2),
                 yaxis="y2"
             ))
 
             bode_fig.update_layout(
-                title={"text": f"Diagrama de Bode - {CIRCUIT_INFO[circuit_type]['name']}", "font": {"size": 16, "color": t['text_primary']}},
+                title={"text": circuit_name, "font": {"size": 16, "color": t['text_primary']}, "y": 0.92, "yanchor": "top"},
                 xaxis=dict(
-                    title="Frecuencia (Hz)",
+                    title=i18n_t('chart.freq_hz'),
                     type="log",
                     range=[np.log10(max(0.1, f_start)), np.log10(f_end)],
                     showgrid=True,
                     gridcolor=t['chart_grid'],
+                    zerolinecolor=t['chart_grid'],
                     linecolor=t['chart_text'],
                     tickcolor=t['chart_text'],
                     tickfont=dict(color=t['chart_text']),
@@ -271,29 +286,31 @@ def register_simulator_callbacks(app):
                     ticktext=["0.2", "1", "10", "100", "1k", "10k", "100k", "1M", "10M"],
                 ),
                 yaxis=dict(
-                    title=dict(text="Magnitud |Z| (dB)", font=dict(color=t['chart_magnitude'])),
+                    title=dict(text=f"{i18n_t('dash.magnitude')} |Z| (dB)", font=dict(color=t['chart_magnitude'])),
                     tickfont={"color": t['chart_magnitude']},
                     side="left",
                     showgrid=True,
                     gridcolor=t['chart_grid'],
+                    zerolinecolor=t['chart_grid'],
                     linecolor=t['chart_text'],
                     tickcolor=t['chart_text'],
                     title_font=dict(color=t['chart_text'])
                 ),
                 yaxis2=dict(
-                    title=dict(text="Fase φ (°)", font=dict(color=t['chart_phase'])),
+                    title=dict(text=f"{i18n_t('chart.hover_phase')} φ (°)", font=dict(color=t['chart_phase'])),
                     tickfont={"color": t['chart_phase']},
                     anchor="x",
                     overlaying="y",
                     side="right",
                     showgrid=False,
+                    zeroline=False,
                     linecolor=t['chart_text'],
                     tickcolor=t['chart_text'],
                     title_font=dict(color=t['chart_text'])
                 ),
-                legend=dict(x=0.7, y=0.95),
-                height=450,
-                margin=dict(l=60, r=60, t=50, b=50),
+                legend=dict(orientation="h", x=0.5, xanchor="center", yref="container", y=0.01, yanchor="bottom", bgcolor="rgba(0,0,0,0)"),
+                height=500,
+                margin=dict(l=60, r=60, t=80, b=110),
                 plot_bgcolor=t['chart_bg'],
                 paper_bgcolor=t['chart_bg'],
                 font=dict(color=t['text_primary'], size=14, family="Fira Sans, Arial, sans-serif"),
@@ -315,8 +332,12 @@ def register_simulator_callbacks(app):
                     width=2
                 ),
                 marker=dict(
-                    color=frequencies,
-                    size=8,
+                    color=np.log10(frequencies),
+                    colorscale=(
+                        [[0, '#38bdf8'], [0.5, '#fbbf24'], [1, '#f472b6']] if theme != 'light'
+                        else [[0, '#0369a1'], [0.5, '#d97706'], [1, '#be185d']]
+                    ),
+                    size=6,
                     showscale=False
                 ),
                 text=[f"f = {format_frequency(f)}" for f in frequencies],
@@ -328,31 +349,33 @@ def register_simulator_callbacks(app):
             ))
 
             nyquist_fig.update_layout(
-                title={"text": f"Diagrama de Nyquist - {CIRCUIT_INFO[circuit_type]['name']}", "font": {"size": 14, "color": t['text_primary']}},
+                title={"text": circuit_name, "font": {"size": 16, "color": t['text_primary']}, "y": 0.92, "yanchor": "top"},
                 xaxis=dict(
-                    title="Parte Real Z' (Ω)",
+                    title=i18n_t('ui.real_z'),
                     showgrid=True,
                     zeroline=True,
                     autorange=True,
                     gridcolor=t['chart_grid'],
+                    zerolinecolor=t['chart_grid'],
                     linecolor=t['chart_text'],
                     tickcolor=t['chart_text'],
                     tickfont=dict(color=t['chart_text']),
                     title_font=dict(color=t['chart_text'])
                 ),
                 yaxis=dict(
-                    title="Parte Imaginaria -Z'' (Ω)",
+                    title=i18n_t('ui.imag_z'),
                     showgrid=True,
                     zeroline=True,
                     autorange=True,
                     gridcolor=t['chart_grid'],
+                    zerolinecolor=t['chart_grid'],
                     linecolor=t['chart_text'],
                     tickcolor=t['chart_text'],
                     tickfont=dict(color=t['chart_text']),
                     title_font=dict(color=t['chart_text'])
                 ),
-                height=450,
-                margin=dict(l=60, r=60, t=50, b=50),
+                height=500,
+                margin=dict(l=70, r=40, t=80, b=60),
                 plot_bgcolor=t['chart_bg'],
                 paper_bgcolor=t['chart_bg'],
                 font=dict(color=t['text_primary'], size=14, family="Fira Sans, Arial, sans-serif"),
@@ -360,7 +383,7 @@ def register_simulator_callbacks(app):
             )
 
             info_content = [
-                html.H6(CIRCUIT_INFO[circuit_type]["name"], className="text-primary mb-2"),
+                html.H6(circuit_name, className="text-primary mb-2"),
                 html.P(CIRCUIT_INFO[circuit_type]["description"], className="text-muted small mb-3"),
                 html.P([html.Code(CIRCUIT_INFO[circuit_type]["formula"])], className="mb-3")
             ]
@@ -372,9 +395,9 @@ def register_simulator_callbacks(app):
             t = get_design_theme(theme)
             empty_fig = go.Figure()
             empty_fig.update_layout(
-                title="Error en el cálculo",
+                title=i18n_t('ui.calc_error'),
                 annotations=[dict(
-                    text="Error en el cálculo de impedancia",
+                    text=i18n_t('ui.calc_error'),
                     showarrow=False,
                     xref="paper",
                     yref="paper",
@@ -387,7 +410,7 @@ def register_simulator_callbacks(app):
                 font=dict(color=t['text_primary'], size=14, family="Fira Sans, Arial, sans-serif"),
                 title_font=dict(color=t['text_primary'], size=18)
             )
-            return empty_fig, empty_fig, html.Div([html.P("Error en el cálculo")])
+            return empty_fig, empty_fig, html.Div([html.P(i18n_t('ui.calc_error'))])
 
     @app.callback(
         [Output("theme-store", "data", allow_duplicate=True),

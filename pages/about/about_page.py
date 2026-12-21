@@ -226,7 +226,7 @@ def stats_section():
                     })
                 ], className="stat-item", style={
                     'padding': '50px 30px',
-                    'borderRight': f'1px solid {"#e2e8f0" if i < len(stats)-1 else "transparent"}',
+                    'borderRight': f'1px solid {"var(--z-color-border)" if i < len(stats)-1 else "transparent"}',
                     'textAlign': 'center',
                     'transition': 'all 0.3s ease',
                     'cursor': 'default'

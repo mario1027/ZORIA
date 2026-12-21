@@ -26,12 +26,12 @@ from lib import (
 )
 from lib.utils import (
     clean_response_line,
-    gain_settings_from_impedance_table,
     get_preferred_usb_serial_ports,
     is_likely_admx_port,
 )
 from lib.design_tokens import get_theme as get_design_theme, create_empty_figure
-from lib.i18n import t as i18n_t
+from lib.i18n import t as i18n_t, use_lang
+from pages.common.sidebar import status_label
 
 # Importar componentes comunes compartidos
 from pages.common.sidebar import sideBar
@@ -332,6 +332,7 @@ def create_bode_plot(param, z_mag, phase, negative_phase=False, theme='dark', fr
             autorange=True,
             showgrid=True,
             gridcolor=t['chart_grid'],
+            zerolinecolor=t['chart_grid'],
             linecolor=t['chart_text'],
             tickcolor=t['chart_text'],
             tickfont=dict(color=t['chart_text']),
@@ -344,6 +345,7 @@ def create_bode_plot(param, z_mag, phase, negative_phase=False, theme='dark', fr
             side="right",
             autorange=True,
             showgrid=False,
+            zeroline=False,
             linecolor=t['chart_text'],
             tickcolor=t['chart_text'],
             tickfont=dict(color=t['chart_text']),
@@ -355,6 +357,10 @@ def create_bode_plot(param, z_mag, phase, negative_phase=False, theme='dark', fr
         font=dict(color=t['text_primary'], size=14, family="Fira Sans, Arial, sans-serif"),
         title_font=dict(color=t['text_primary'], size=18),
         showlegend=True,
+        # Abajo: arriba chocaba con el eje de fase, y en móvil con el título
+        legend=dict(orientation="h", x=0.5, xanchor="center", yref="container", y=0.01,
+                    yanchor="bottom", bgcolor="rgba(0,0,0,0)"),
+        margin=dict(b=110),
         hovermode="x unified",
         hoverlabel=dict(
             bgcolor=t['chart_bg'],
@@ -408,7 +414,7 @@ def create_nyquist_plot(z_real, z_imag, freq=None, theme='dark'):
                 colorscale='Viridis',
                 showscale=True,
                 colorbar=dict(
-                    title=i18n_t('chart.log10f_hz'),
+                    title=dict(text=i18n_t('chart.log10f_hz'), side='right'),
                     thickness=15,
                     len=0.7
                 )
@@ -438,6 +444,7 @@ def create_nyquist_plot(z_real, z_imag, freq=None, theme='dark'):
             zeroline=True,
             autorange=True,
             gridcolor=t['chart_grid'],
+            zerolinecolor=t['chart_grid'],
             linecolor=t['chart_text'],
             tickcolor=t['chart_text'],
             tickfont=dict(color=t['chart_text']),
@@ -449,6 +456,7 @@ def create_nyquist_plot(z_real, z_imag, freq=None, theme='dark'):
             zeroline=True,
             autorange=True,
             gridcolor=t['chart_grid'],
+            zerolinecolor=t['chart_grid'],
             linecolor=t['chart_text'],
             tickcolor=t['chart_text'],
             tickfont=dict(color=t['chart_text']),
@@ -551,6 +559,7 @@ def create_bode_plot_from_dataset(dataset, negative_phase=False, theme='dark'):
             autorange=True,
             showgrid=True,
             gridcolor=t['chart_grid'],
+            zerolinecolor=t['chart_grid'],
             linecolor=t['chart_text'],
             tickcolor=t['chart_text'],
             tickfont=dict(color=t['chart_text']),
@@ -562,6 +571,7 @@ def create_bode_plot_from_dataset(dataset, negative_phase=False, theme='dark'):
             side="right",
             autorange=True,
             showgrid=False,
+            zeroline=False,
             linecolor=t['chart_text'],
             tickcolor=t['chart_text'],
             tickfont=dict(color=t['chart_text']),
@@ -634,6 +644,7 @@ def create_nyquist_plot_from_dataset(dataset, theme='dark'):
             zeroline=True,
             autorange=True,
             gridcolor=t['chart_grid'],
+            zerolinecolor=t['chart_grid'],
             linecolor=t['chart_text'],
             tickcolor=t['chart_text'],
             tickfont=dict(color=t['chart_text']),
@@ -645,6 +656,7 @@ def create_nyquist_plot_from_dataset(dataset, theme='dark'):
             zeroline=True,
             autorange=True,
             gridcolor=t['chart_grid'],
+            zerolinecolor=t['chart_grid'],
             linecolor=t['chart_text'],
             tickcolor=t['chart_text'],
             tickfont=dict(color=t['chart_text']),
@@ -695,7 +707,7 @@ def measurement_worker(config):
                     device_state.device.set_display_mode(display_mode)
                     device_state.device.set_frequency(frequency)
                     if mdelay >= 0:
-                        device_state.device.set_measurement_delay(mdelay)
+                        device_state.device.set_mdelay(mdelay)
                     if tdelay >= 0:
                         device_state.device.set_trigger_delay(tdelay)
                     if magnitude and magnitude != 'auto':
@@ -742,27 +754,26 @@ def measurement_worker(config):
         print(f"Error en measurement worker: {e}")
         measurement_queue.put({'error': True, 'message': str(e)})
 
-def _apply_sweep_gain(z_ohm=None, config=None):
-    """
-    Ganancia manual según tabla de impedancia (evita setgain auto → 0,1 cerca de 1 kΩ).
-    """
-    if not device_state.device:
-        return
-    z = None
-    if z_ohm is not None and z_ohm > 0 and z_ohm < float('inf'):
-        z = float(z_ohm)
-    elif config:
-        exp = config.get('expected_impedance_ohm')
-        if exp is not None and float(exp) > 0:
-            z = float(exp)
-    if z is None:
-        # Sin |Z| medido: asumir banda 100 Ω–1 kΩ (p. ej. carga de calibración 1 kΩ)
-        z = 1000.0
+def _normalize_gain_channel(value, default=0):
+    """Normaliza ganancia de canal ADMX2001 (0-3)."""
     try:
-        ch0, ch1 = device_state.device.set_gain_for_impedance(z)
-        print(f"Ganancia tabla |Z|≈{z:g}Ω → CH0={ch0}, CH1={ch1} (no setgain auto)")
+        g = int(value)
+    except (TypeError, ValueError):
+        g = default
+    return max(0, min(3, g))
+
+
+def _apply_sweep_gain_fixed(config):
+    """Aplica ganancia manual fija desde la UI; no autorange ni tabla por |Z|."""
+    if not device_state.device or not config:
+        return
+    ch0 = _normalize_gain_channel(config.get('ch0_gain'), 0)
+    ch1 = _normalize_gain_channel(config.get('ch1_gain'), 0)
+    try:
+        device_state.device.set_gain_manual(ch0, ch1)
+        print(f"Ganancia fija aplicada: CH0={ch0}, CH1={ch1} (sin cambios durante el barrido)")
     except Exception as e:
-        print(f"Error aplicando ganancia por tabla: {e}")
+        print(f"Error aplicando ganancia fija: {e}")
 
 
 def sweep_worker(config):
@@ -848,8 +859,7 @@ def sweep_worker(config):
             except Exception as e:
                 print(f"Error configurando display mode: {e}")
 
-            # Ganancia por tabla (setgain auto en ~1 kΩ suele dar CH0=0 CH1=1; tabla → 0,0)
-            _apply_sweep_gain(config=config)
+            _apply_sweep_gain_fixed(config)
 
             # Configurar average para velocidad de sweep (evita heredar average=200 de calibración)
             try:
@@ -861,7 +871,7 @@ def sweep_worker(config):
             # Configurar delays ANTES del sweep
             try:
                 print(f"Configurando measurement delay efectivo: {effective_mdelay} ms")
-                device_state.device.set_measurement_delay(effective_mdelay)
+                device_state.device.set_mdelay(effective_mdelay)
                 time.sleep(0.0005)  # Esperar 0.5ms para estabilización del delay
                 print(f"Configurando trigger delay efectivo: {effective_tdelay} ms")
                 device_state.device.set_trigger_delay(effective_tdelay)
@@ -888,71 +898,7 @@ def sweep_worker(config):
                 # frecuencia más baja del rango para evitar timeouts a bajas frecuencias.
                 BASE_MAX_SEG = max_points_per_segment(start)
 
-                # SEGMENTACIÓN ADAPTATIVA POR GANANCIA (escala logarítmica):
-                # El ADMX2001 solo auto-rangea la ganancia para el PRIMER punto del sweep.
-                # Si el span cubre más de MAX_DECADES_PER_GAIN_SEG décadas, la impedancia
-                # puede cambiar varios órdenes de magnitud, saturando el ADC en parte del
-                # rango. Solución: forzar segmentos de ≤ MAX_DECADES_PER_GAIN_SEG décadas y
-                # sondear la ganancia óptima antes de cada segmento.
-                MAX_DECADES_PER_GAIN_SEG = 1.5
-                if scale == 'log' and end > start:
-                    total_decades = np.log10(end) - np.log10(start)
-                    _force_gain_split = total_decades > MAX_DECADES_PER_GAIN_SEG
-                else:
-                    total_decades = 0.0
-                    _force_gain_split = False
-
-                if _force_gain_split:
-                    # Crear bordes de segmentos equidistantes en escala log
-                    n_gain_segs = max(1, int(np.ceil(total_decades / MAX_DECADES_PER_GAIN_SEG)))
-                    gain_seg_edges = np.logspace(np.log10(start), np.log10(end), n_gain_segs + 1)
-                    print(f"Barrido adaptativo por ganancia: {points} pts → "
-                          f"{n_gain_segs} segmentos de ≤{MAX_DECADES_PER_GAIN_SEG:.1f} déc/seg")
-
-                    # Distribuir puntos proporcionalmente en escala log
-                    pts_per_gain_seg: list[tuple[float, float, int]] = []
-                    remaining_pts = points
-                    for i in range(n_gain_segs - 1):
-                        gs_s = float(gain_seg_edges[i])
-                        gs_e = float(gain_seg_edges[i + 1])
-                        frac = (np.log10(gs_e) - np.log10(gs_s)) / total_decades
-                        gs_pts = max(2, int(round(points * frac)))
-                        pts_per_gain_seg.append((gs_s, gs_e, gs_pts))
-                        remaining_pts -= gs_pts
-                    pts_per_gain_seg.append(
-                        (float(gain_seg_edges[-2]), float(gain_seg_edges[-1]),
-                         max(2, remaining_pts))
-                    )
-
-                    # Aplicar límite BASE_MAX_SEG dentro de cada segmento de ganancia
-                    segments = []
-                    for gs_idx, (gs_start, gs_end, gs_pts) in enumerate(pts_per_gain_seg):
-                        gs_base_max = max_points_per_segment(gs_start)
-                        print(f"  Ganancia-seg {gs_idx+1}/{n_gain_segs}: "
-                              f"{gs_start:.4g}–{gs_end:.4g} Hz ({gs_pts} pts)")
-                        if gs_pts <= gs_base_max:
-                            if gs_pts == 1 and segments:
-                                prev = segments[-1]
-                                segments[-1] = (prev[0], gs_end, prev[2] + 1)
-                            else:
-                                segments.append((gs_start, gs_end, gs_pts))
-                        else:
-                            # Sub-split este segmento de ganancia por conteo
-                            n_sub = (gs_pts + gs_base_max - 1) // gs_base_max
-                            sub_freqs = np.logspace(np.log10(gs_start), np.log10(gs_end), gs_pts)
-                            for j in range(n_sub):
-                                sub_s_idx = j * gs_base_max
-                                sub_e_idx = min((j + 1) * gs_base_max, gs_pts)
-                                sub_pts = sub_e_idx - sub_s_idx
-                                sub_s = float(sub_freqs[sub_s_idx])
-                                sub_e = float(sub_freqs[sub_e_idx - 1])
-                                if sub_pts == 1 and segments:
-                                    prev = segments[-1]
-                                    segments[-1] = (prev[0], sub_e, prev[2] + 1)
-                                else:
-                                    segments.append((sub_s, sub_e, sub_pts))
-
-                elif points <= BASE_MAX_SEG:
+                if points <= BASE_MAX_SEG:
                     print(f"Barrido simple: {points} puntos")
                     segments = [(start, end, points)]
                 else:
@@ -983,7 +929,6 @@ def sweep_worker(config):
                             print(f"  Seg {i+1}/{num_segments}: {seg_start_freq:.4g} Hz – {seg_end_freq:.4g} Hz ({seg_points} pts)")
 
                 all_results = []
-                sweep_min_z_ohm = [float('inf')]
                 for seg_idx, (seg_start, seg_end, seg_points) in enumerate(segments):
                     sweep_phase = 'acquisition'
                     if stop_sweep.is_set():
@@ -993,14 +938,6 @@ def sweep_worker(config):
                         print(f"Trigger barrido {run_index}/{total_runs}")
                     if len(segments) > 1:
                         print(f"Ejecutando segmento {seg_idx+1}/{len(segments)}: {seg_start:.1f}-{seg_end:.1f} Hz, {seg_points} puntos")
-
-                    # === GANANCIA: tabla por |Z| (no setgain auto en el límite ~1 kΩ) ===
-                    z_gain = (
-                        sweep_min_z_ohm[0]
-                        if sweep_min_z_ohm[0] < float('inf')
-                        else None
-                    )
-                    _apply_sweep_gain(z_ohm=z_gain, config=config)
 
                     print(f"CONFIGURANDO SWEEP:")
                     print(f"   Tipo: FREQUENCY")
@@ -1065,8 +1002,6 @@ def sweep_worker(config):
                                 # Registrar el mínimo |Z| para ganancia/retry
                                 if z_mag < seg_min_z_seen[0]:
                                     seg_min_z_seen[0] = z_mag
-                                if z_mag < sweep_min_z_ohm[0]:
-                                    sweep_min_z_ohm[0] = z_mag
 
                                 point_counter[0] += 1
                                 if point_counter[0] % 10 == 0 or point_counter[0] == 1:
@@ -1138,18 +1073,9 @@ def sweep_worker(config):
                                     all_freqs_seg = np.linspace(seg_start, seg_end, seg_points)
 
                                 missing_freqs = all_freqs_seg[completed:].tolist()
-                                # Intentar con autorange primero; si falla, con el rango
-                                # que cubre el mínimo |Z| visto en el segmento.
-                                gain_configs = []
-                                if seg_min_z_seen[0] < float('inf'):
-                                    try:
-                                        _rch0, _rch1 = gain_settings_from_impedance_table(
-                                            seg_min_z_seen[0]
-                                        )
-                                        gain_configs.append(('tabla', _rch0, _rch1))
-                                    except Exception:
-                                        pass
-                                gain_configs.append(('auto', None, None))
+                                _rch0 = _normalize_gain_channel(config.get('ch0_gain'), 0)
+                                _rch1 = _normalize_gain_channel(config.get('ch1_gain'), 0)
+                                gain_configs = [('fija', _rch0, _rch1)]
 
                                 def run_recovery_sweep(
                                     window_start_hz,
@@ -1161,12 +1087,10 @@ def sweep_worker(config):
                                     skip_first_point=False
                                 ):
                                     try:
-                                        if gain_ch0 is None:
-                                            device_state.device.set_gain_auto()
-                                        else:
-                                            device_state.device.set_gain_for_impedance(
-                                                seg_min_z_seen[0]
-                                            )
+                                        device_state.device.set_gain_manual(
+                                            _normalize_gain_channel(gain_ch0, 0),
+                                            _normalize_gain_channel(gain_ch1, 0),
+                                        )
 
                                         device_state.device.configure_sweep(
                                             SweepType.FREQUENCY,
@@ -1574,13 +1498,15 @@ def connect_modal():
                         html.I(className="fas fa-minus"),
                         id="connect-modal-minimize",
                         className="window-control-btn window-btn-minimize",
-                        title=i18n_t('ui.minimize')
+                        title=i18n_t('ui.minimize'),
+                        **{'data-i18n-title': 'ui.minimize'}
                     ),
                     html.Button(
                         html.I(className="fas fa-times"),
                         id="connect-modal-close",
                         className="window-control-btn window-btn-close",
-                        title=i18n_t('generic.close')
+                        title=i18n_t('generic.close'),
+                        **{'data-i18n-title': 'generic.close'}
                     ),
                 ], className="window-controls")
             ], className="window-header", id="connect-modal-header"),
@@ -1591,7 +1517,7 @@ def connect_modal():
                 html.Div([
                     html.Div([
                         html.Div(id="auto-connect-spinner", className="spinner-border spinner-border-sm text-primary me-2", style={'display': 'none'}),
-                        html.Span('Buscando dispositivo...', id="auto-connect-status", className="fw-semibold text-primary", **{'data-i18n': 'dash.searching_device'}),
+                        html.Span(status_label('dash.searching_device'), id="auto-connect-status", className="fw-semibold text-primary"),
                     ], className="d-flex align-items-center justify-content-center mb-3"),
                     
                     # Barra de progreso
@@ -1634,7 +1560,7 @@ def connect_modal():
                 html.Div([
                     html.Button([
                         html.I(className="fas fa-bolt me-2"),
-                        html.Span("Conectar", **{'data-i18n': 'dash.connect_btn'})
+                        status_label('dash.connect_btn')
                     ], id="connect-btn", className="btn btn-success w-100 mb-2"),
                     html.Button([
                         html.I(className="fas fa-power-off me-2"),
@@ -1663,7 +1589,7 @@ def csv_modal():
                         # Título centrado
                         html.Div([
                             html.H1([
-                                html.I(className="fas fa-file-csv me-2"),
+                                html.I(className="fas fa-file-alt me-2"),
                                 html.Span("Cargar Datos CSV", **{'data-i18n': 'dash.csv_modal_title'})
                             ], className='mb-0 h4')
                         ], className='text-center mb-4 mt-md-0'),
@@ -1801,7 +1727,47 @@ def sweep_config_card_compact():
                                 placeholder="",
                                 className="form-control form-control-sm"
                             )
-                        ], className="col-6 col-md-2")
+                        ], className="col-6 col-md-2"),
+                        html.Div([
+                            html.Label(
+                                html.Span(i18n_t('dash.gain_ch0'), **{'data-i18n': 'dash.gain_ch0'}),
+                                className="form-label fw-bold small mb-1",
+                            ),
+                            dcc.Input(
+                                id='sweep-gain-ch0',
+                                type='number',
+                                value=0,
+                                min=0,
+                                max=3,
+                                step=1,
+                                className="form-control form-control-sm",
+                            ),
+                            html.Small(
+                                i18n_t('dash.gain_ch0_hint'),
+                                className="form-text text-muted",
+                                **{'data-i18n': 'dash.gain_ch0_hint'},
+                            ),
+                        ], className="col-6 col-md-2"),
+                        html.Div([
+                            html.Label(
+                                html.Span(i18n_t('dash.gain_ch1'), **{'data-i18n': 'dash.gain_ch1'}),
+                                className="form-label fw-bold small mb-1",
+                            ),
+                            dcc.Input(
+                                id='sweep-gain-ch1',
+                                type='number',
+                                value=0,
+                                min=0,
+                                max=3,
+                                step=1,
+                                className="form-control form-control-sm",
+                            ),
+                            html.Small(
+                                i18n_t('dash.gain_ch1_hint'),
+                                className="form-text text-muted",
+                                **{'data-i18n': 'dash.gain_ch1_hint'},
+                            ),
+                        ], className="col-6 col-md-2"),
                     ], className="row g-2 mb-2"),
 
                     # Segunda fila: Delays y botones
@@ -1820,6 +1786,10 @@ def sweep_config_card_compact():
                                 id='phase-negative-check',
                                 options=[{'label': html.Span('', **{'data-i18n': 'dash.phase_neg'}), 'value': 'negative'}],
                                 value=[],
+                                # El checkbox se recuerda solo; el store se deriva de él
+                                # (sincronizar en ambos sentidos creaba un ciclo en Dash)
+                                persistence=True,
+                                persistence_type='local',
                                 className="form-check-inline small",
                                 inputClassName="form-check-input",
                                 labelClassName="form-check-label"
@@ -1852,7 +1822,7 @@ def sweep_config_card_compact():
                                    title=""),
                                 # Guardar CSV
                                 html.Button([
-                                    html.I(className="fas fa-floppy-disk"),
+                                    html.I(className="fas fa-save"),
                                     html.Span("Guardar", className="btn-label ms-1", **{'data-i18n': 'dash.btn_save'})
                                 ], id="save-csv-btn",
                                    className="btn btn-success sweep-action-btn",
@@ -1892,7 +1862,7 @@ def sweep_config_card_compact():
                                 disabled=True,
                                 className="form-control form-control-sm d-none"
                             )
-                        ], className="col-6 col-md-3"),
+                        ], className="d-none"),
                         html.Div([
                             html.Label(html.Span('', **{'data-i18n': 'dash.trigger_count_label'}), className="form-label fw-bold small mb-1"),
                             dcc.Input(
@@ -1929,7 +1899,7 @@ def sweep_config_card_compact():
                                     html.Span('', id='sweep-frequency-info', className='sweep-progress-freq text-muted'),
                                 ], className='d-flex justify-content-between align-items-center gap-2 mt-1'),
                                 html.Div([
-                                    html.I(id="sweep-status-icon", className="fas fa-circle-info me-1 text-secondary"),
+                                    html.I(id="sweep-status-icon", className="fas fa-info-circle me-1 text-secondary"),
                                     html.Span("", id="sweep-status", className="small sweep-status-text"),
                                     html.Span(id="sweep-time-estimate", className="small fw-semibold text-muted ms-auto"),
                                 ], className="sweep-status-bar d-flex flex-wrap align-items-center gap-2 mt-1",
@@ -1941,6 +1911,11 @@ def sweep_config_card_compact():
             ], className="card border-0 shadow")
         ], className="col-12")
     ], className="row mb-4")
+
+def _theme_label(key):
+    """Texto del botón de tema con su clave i18n, para que el cliente traduzca la correcta."""
+    return html.Span(i18n_t(key), key=key, **{'data-i18n': key})
+
 
 # ==================== LAYOUT ====================
 
@@ -1970,8 +1945,8 @@ layout = html.Div([
                     # Botón de tema: muestra a qué modo se CAMBIARÁ al hacer clic
                     html.Button([
                         html.I(className="fas fa-sun", id="theme-icon"),
-                        html.Span("Claro", className="btn-label ms-1", id="theme-toggle-label",
-                                  **{'data-i18n': 'dash.btn_theme_light'})
+                        html.Span(_theme_label('dash.btn_theme_light'), className="btn-label ms-1",
+                                  id="theme-toggle-label")
                     ], id="theme-toggle-btn", className="btn btn-outline-secondary",
                        title=i18n_t('ui.change_theme')),
                 ], className="col-12 col-md-6 d-flex justify-content-md-end align-items-center")
@@ -2070,7 +2045,7 @@ layout = html.Div([
             # Título
             html.Div([
                 html.I(className="fas fa-chart-line me-2"),
-                html.Span("Gráfica Maximizada", id="chart-modal-title", **{'data-i18n': 'dash.chart_maximized'}),
+                html.Span(status_label('dash.chart_maximized'), id="chart-modal-title"),
             ], className="window-title"),
             
             # Controles
@@ -2079,19 +2054,22 @@ layout = html.Div([
                     html.I(className="fas fa-minus"),
                     id="modal-minimize-btn",
                     className="window-control-btn window-btn-minimize",
-                    title=i18n_t('ui.minimize')
+                    title=i18n_t('ui.minimize'),
+                        **{'data-i18n-title': 'ui.minimize'}
                 ),
                 html.Button(
                     html.I(className="fas fa-expand"),
                     id="modal-maximize-btn",
                     className="window-control-btn window-btn-maximize",
-                    title=i18n_t('ui.max_restore')
+                    title=i18n_t('ui.max_restore'),
+                        **{'data-i18n-title': 'ui.max_restore'}
                 ),
                 html.Button(
                     html.I(className="fas fa-times"),
                     id="modal-close-btn",
                     className="window-control-btn window-btn-close",
-                    title=i18n_t('ui.close_esc')
+                    title=i18n_t('ui.close_esc'),
+                        **{'data-i18n-title': 'ui.close_esc'}
                 )
             ], className="window-controls")
         ], className="window-header", id="chart-modal-header-drag"),
@@ -2132,7 +2110,7 @@ layout = html.Div([
                     className="btn btn-sm btn-outline-secondary me-2"
                 ),
                 html.Button(
-                    [html.I(className="fas fa-file-csv me-1"), " CSV"],
+                    [html.I(className="fas fa-file-alt me-1"), " CSV"],
                     id="modal-export-csv-btn",
                     className="btn btn-sm btn-outline-secondary"
                 )
@@ -2158,9 +2136,10 @@ def register_callbacks(app):
          Input('refresh-ports-btn', 'n_clicks')],
         State('serial-ports', 'value'),
         State('ports-cache-store', 'data'),
+        State('lang-store', 'data'),
         prevent_initial_call=True
     )
-    def update_serial_ports(interval_n, refresh_clicks, current_value, cached_ports):
+    def update_serial_ports(interval_n, refresh_clicks, current_value, cached_ports, lang):
         """
         Actualiza la lista de puertos seriales disponibles.
         Solo actualiza si detecta cambios reales (puertos conectados/desconectados).
@@ -2217,7 +2196,7 @@ def register_callbacks(app):
 
             # Si no hay puertos, mostrar mensaje
             if not options:
-                options = [{'label': 'No se encontraron puertos USB', 'value': '', 'disabled': True}]
+                options = [{'label': i18n_t('conn.no_ports', lang), 'value': '', 'disabled': True}]
                 return options, '', []
             
             # Determinar valor a seleccionar
@@ -2313,10 +2292,12 @@ def register_callbacks(app):
         Input('phase-negative-store', 'data'),
         State('sweep-data-store', 'data'),
         State('theme-store', 'data'),
+        State('lang-store', 'data'),
         prevent_initial_call=True
     )
-    def update_graphs_on_phase_change(negative_phase, stored_data, theme):
+    def update_graphs_on_phase_change(negative_phase, stored_data, theme, lang):
         """Actualiza SOLO las gráficas cuando cambia el checkbox de fase negativa"""
+        use_lang(lang)
         safe_print(f"Actualizando gráficas por cambio de fase - negativa: {negative_phase}")
         
         if stored_data and len(stored_data.get('param', [])) > 0:
@@ -2357,10 +2338,12 @@ def register_callbacks(app):
          Input('phase-negative-store', 'data'),
          Input('url', 'pathname')],
         State('theme-store', 'data'),
+        State('lang-store', 'data'),
         prevent_initial_call=False
     )
-    def load_persistent_data(stored_data, phase_negative, pathname, theme):
+    def load_persistent_data(stored_data, phase_negative, pathname, theme, lang):
         """Restaura gráficas desde sweep-data-store tras hidratar localStorage."""
+        use_lang(lang)
         if pathname != '/':
             raise PreventUpdate
         if _is_sweep_streaming_live():
@@ -2374,20 +2357,6 @@ def register_callbacks(app):
         # Sin datos persistidos: mantener figuras del layout (evita borrar antes de hidratar)
         safe_print("Store vacío — esperando hidratación o sin medidas previas")
         raise PreventUpdate
-
-    @app.callback(
-        Output('phase-negative-check', 'value'),
-        [Input('phase-negative-store', 'data'),
-         Input('url', 'pathname')],
-        prevent_initial_call=False
-    )
-    def sync_checkbox_from_store(phase_negative, pathname):
-        """Sincroniza el checkbox con el valor persistido en phase-negative-store."""
-        if pathname != '/':
-            raise PreventUpdate
-        checkbox_value = ['negative'] if phase_negative else []
-        safe_print(f"Sincronizando checkbox desde Store: {checkbox_value} (pathname: {pathname})")
-        return checkbox_value
 
     @app.callback(
         [Output('sweep-start', 'disabled'),
@@ -2482,10 +2451,11 @@ setTimeout(function() {
          Output('connect-modal', 'style', allow_duplicate=True)],
         [Input('connect-btn', 'n_clicks'),
          Input('disconnect-modal-btn', 'n_clicks')],
-        State('serial-ports', 'value'),
+        [State('serial-ports', 'value'),
+         State('lang-store', 'data')],
         prevent_initial_call=True
     )
-    def modal_connection_handler(connect_clicks, disconnect_clicks, port):
+    def modal_connection_handler(connect_clicks, disconnect_clicks, port, lang):
         """
         Callback de conexión desde el modal (solo disponible en Dashboard):
         - Conexión manual desde modal (connect-btn)
@@ -2516,12 +2486,12 @@ setTimeout(function() {
                     device_state.device.close()
                 device_state.set_device(None, False)
                 logger.info("Dispositivo desconectado desde modal")
-                return (i18n_t('conn.disconnected'), "connection-pulse disconnected",
+                return (status_label('conn.disconnected', lang), "connection-pulse disconnected",
                         "ADMX2001", True, False, False, {'display': 'none'})
             except Exception as e:
                 logger.error(f"Error desconectando: {e}")
                 # NO activar error modal - desconexión fallida no es crítica
-                return (i18n_t('conn.error'), "connection-pulse error",
+                return (status_label('conn.error', lang), "connection-pulse error",
                         "ADMX2001", True, False, False, {'display': 'none'})
         
         # ===== CONEXIÓN MANUAL =====
@@ -2529,18 +2499,18 @@ setTimeout(function() {
             if not port or port == '':
                 logger.warning("Intento de conexión sin puerto seleccionado")
                 # NO activar error modal - solo es una validación de formulario
-                return (i18n_t('conn.select_port'), "connection-pulse disconnected",
+                return (status_label('conn.select_port', lang), "connection-pulse disconnected",
                         "ADMX2001", True, False, False, {'display': 'flex'})
             
             if not device_state.is_background_io_allowed():
                 logger.warning("Sesión exclusiva activa, omitiendo conexión manual")
-                return (i18n_t('conn.busy'), "connection-pulse disconnected",
+                return (status_label('conn.busy', lang), "connection-pulse disconnected",
                         "ADMX2001", True, False, False, {'display': 'flex'})
 
             # Adquirir lock para evitar conexiones simultáneas
             if not device_state._operation_lock.acquire(blocking=False):
                 logger.warning("Otra operación en curso, saltando conexión manual")
-                return (i18n_t('conn.busy'), "connection-pulse disconnected",
+                return (status_label('conn.busy', lang), "connection-pulse disconnected",
                         "ADMX2001", True, False, False, {'display': 'flex'})
             
             try:
@@ -2550,12 +2520,12 @@ setTimeout(function() {
                 new_device.set_mdelay(1)
                 new_device.set_tdelay(0)
                 logger.info(f"Conectado a {port}")
-                return (i18n_t('conn.connected'), "connection-pulse connected",
+                return (status_label('conn.connected', lang), "connection-pulse connected",
                     port, False, False, True, {'display': 'none'})
             except Exception as e:
                 logger.error(f"Error conectando manualmente: {e}")
                 # SÍ activar error modal - falló una conexión manual explícita
-                return (i18n_t('conn.error'), "connection-pulse error",
+                return (status_label('conn.error', lang), "connection-pulse error",
                     "ADMX2001", True, True, False, {'display': 'flex'})
             finally:
                 # Liberar lock de operación
@@ -2615,19 +2585,24 @@ setTimeout(function() {
          State('sweep-mdelay', 'value'),
          State('sweep-tdelay', 'value'),
          State('sweep-magnitude', 'value'),
+         State('sweep-gain-ch0', 'value'),
+         State('sweep-gain-ch1', 'value'),
          State('sweep-trigger-check', 'value'),
          State('sweep-trigger-frequency', 'value'),
          State('sweep-trigger-count', 'value'),
          State('phase-negative-store', 'data'),
          State('sweep-data-store', 'data'),
-         State('theme-store', 'data')],
+         State('theme-store', 'data'),
+         State('lang-store', 'data')],
         prevent_initial_call=True
     )
     def manage_sweep(n_intervals, sweep_clicks, cancel_clicks,
                      start, end, points, scale, display_mode, mdelay, tdelay, magnitude,
+                     gain_ch0, gain_ch1,
                      trigger_options, trigger_frequency, trigger_count,
-                     negative_phase, stored_data, theme):
+                     negative_phase, stored_data, theme, lang):
         """Gestiona el barrido de frecuencia y actualización de gráficos"""
+        use_lang(lang)
         global sweep_thread, sweep_data, sweep_progress, sweep_completed_successfully
 
         triggered = ctx.triggered_id
@@ -2794,7 +2769,7 @@ setTimeout(function() {
                                 status_text = (
                                     "⚠️ Saturación ADC: la señal de excitación es demasiado alta para el DUT. "
                                     "El sistema intentó reducir la magnitud automáticamente sin éxito. "
-                                    "Prueba: 1) Activar 'Auto' en Ganancia, "
+                                    "Prueba: 1) Ajustar CH0/CH1 en la configuración del barrido (valores 0-3), "
                                     "2) Reducir el campo Magnitud (ej. 0.2 V), "
                                     "3) Verificar que el DUT esté bien conectado. "
                                     "Consulta la tabla de rangos en la documentación (Selección de Rango)."
@@ -2953,6 +2928,8 @@ setTimeout(function() {
                         'mdelay': mdelay if mdelay is not None else -1,
                         'tdelay': tdelay if tdelay is not None else 0,
                         'magnitude': magnitude or 'auto',
+                        'ch0_gain': _normalize_gain_channel(gain_ch0, 0),
+                        'ch1_gain': _normalize_gain_channel(gain_ch1, 0),
                         'trigger_enabled': trigger_enabled,
                         'trigger_count': trigger_count,
                     }
@@ -3004,6 +2981,7 @@ setTimeout(function() {
                     # Mantener stored_data para que los gráficos NO desaparezcan
                     # Los nuevos puntos llegarán vía poll_sweep_streaming
                     print(f"Iniciando thread de barrido con configuración:")
+                    print(f"   Ganancia fija CH0={config['ch0_gain']}, CH1={config['ch1_gain']}")
                     print(f"   Config completa: {config}")
                     sweep_thread = threading.Thread(target=sweep_worker, args=(config,), daemon=True)
                     sweep_progress = 0  # Reiniciar progreso solo cuando se inicia un nuevo thread
@@ -3144,23 +3122,25 @@ setTimeout(function() {
         Input('theme-toggle-btn', 'n_clicks'),
         [State('theme-store', 'data'),
          State('sweep-data-store', 'data'),
-         State('phase-negative-store', 'data')],
+         State('phase-negative-store', 'data'),
+         State('lang-store', 'data')],
         prevent_initial_call=True
     )
-    def toggle_chart_theme(n_clicks, current_theme, stored_data, negative_phase):
+    def toggle_chart_theme(n_clicks, current_theme, stored_data, negative_phase, lang):
         """Alterna entre tema oscuro y claro para los gráficos y la UI completa"""
+        use_lang(lang)
         if not n_clicks:
             raise PreventUpdate
         if current_theme == 'dark':
             new_theme = 'light'
             # En light mode → el botón mostrará opción de volver a oscuro
             icon_class = 'fas fa-moon'
-            label = i18n_t('dash.btn_theme_dark')
+            label = _theme_label('dash.btn_theme_dark')
         else:
             new_theme = 'dark'
             # En dark mode → el botón mostrará opción de cambiar a claro
             icon_class = 'fas fa-sun'
-            label = i18n_t('dash.btn_theme_light')
+            label = _theme_label('dash.btn_theme_light')
 
         logger.info(f"Cambiando tema: {current_theme} → {new_theme}")
 
@@ -3185,10 +3165,10 @@ setTimeout(function() {
         """Actualiza el icono y label del botón — siempre refleja el estado SIGUIENTE"""
         if theme == 'light':
             # Estamos en modo claro → botón ofrece cambiar a oscuro
-            return 'fas fa-moon', i18n_t('dash.btn_theme_dark')
+            return 'fas fa-moon', _theme_label('dash.btn_theme_dark')
         else:
             # Estamos en modo oscuro (default) → botón ofrece cambiar a claro
-            return 'fas fa-sun', i18n_t('dash.btn_theme_light')
+            return 'fas fa-sun', _theme_label('dash.btn_theme_light')
     
     # Callback para resetear trigger de conexión exitosa después de mostrar la notificación
     @app.callback(
@@ -3217,15 +3197,17 @@ setTimeout(function() {
     # Callback para notificación de conexión exitosa (Toast)
     @SPA_NOTIFY.update(
         Input('connection-success-trigger', 'data'),
+        State('lang-store', 'data'),
         prevent_initial_call=True
     )
-    def notify_connection_success(trigger, store):
+    def notify_connection_success(trigger, lang, store):
         """Muestra toast de éxito cuando el dispositivo se conecta"""
         print(f"notify_connection_success ejecutado - trigger: {trigger}")
         # Solo mostrar notificación si el trigger es explícitamente True
         if trigger is True:
             notyf = Notyf(
-                message='Dispositivo Conectado - ADMX2001 listo para usar',
+                message=(f"{i18n_t('dash.alert.connected_title', lang)} - "
+                         f"{i18n_t('dash.alert.connected_body', lang)}"),
                 type='success'
             )
             print("Retornando notificación de conexión exitosa")
@@ -3233,8 +3215,8 @@ setTimeout(function() {
         return NOUPDATE
     
     # Callback para alerta de error de conexión (SweetAlert)
-    @SPA_ALERT.update(Input('connection-error-trigger', 'data'))
-    def alert_connection_error(trigger, store):
+    @SPA_ALERT.update(Input('connection-error-trigger', 'data'), State('lang-store', 'data'))
+    def alert_connection_error(trigger, lang, store):
         """
         Muestra alerta de error cuando falla la conexión.
         Solo se activa si el trigger es True (conexión manual fallida).
@@ -3251,8 +3233,8 @@ setTimeout(function() {
         if trigger is True:
             logger.warning("Mostrando modal de error de conexión")
             alert = Alert(
-                'Error de Conexión',
-                'No se pudo conectar al dispositivo ADMX2001. Verifique que el cable esté conectado y el puerto sea correcto.',
+                i18n_t('dash.alert.error_title', lang),
+                i18n_t('dash.alert.error_body', lang),
                 icon='error'
             )
             return alert.report()
@@ -3261,13 +3243,13 @@ setTimeout(function() {
         return NOUPDATE
     
     # Callback para alerta de barrido completado (SweetAlert con timer)
-    @SPA_ALERT.update(Input('sweep-completed-trigger', 'data'))
-    def alert_sweep_completed(trigger, store):
+    @SPA_ALERT.update(Input('sweep-completed-trigger', 'data'), State('lang-store', 'data'))
+    def alert_sweep_completed(trigger, lang, store):
         """Muestra alerta cuando el barrido se completa exitosamente"""
         if trigger:
             alert = Alert(
-                '¡Barrido Completado!',
-                'Se adquirieron exitosamente todos los puntos de medición',
+                i18n_t('dash.alert.sweep_complete_title', lang),
+                i18n_t('dash.alert.sweep_complete_body', lang),
                 icon='success',
                 timer=3000,
                 showConfirmButton=False
@@ -3284,11 +3266,13 @@ setTimeout(function() {
          Input('maximize-nyquist-btn', 'n_clicks')],
         [State('sweep-data-store', 'data'),
          State('phase-negative-store', 'data'),
-         State('theme-store', 'data')],
+         State('theme-store', 'data'),
+         State('lang-store', 'data')],
         prevent_initial_call=True
     )
-    def show_chart_modal(bode_clicks, nyquist_clicks, stored_data, negative_phase, theme):
+    def show_chart_modal(bode_clicks, nyquist_clicks, stored_data, negative_phase, theme, lang):
         """Muestra la ventana con el gráfico maximizado"""
+        use_lang(lang)
         if not ctx.triggered:
             raise PreventUpdate
         
@@ -3297,12 +3281,13 @@ setTimeout(function() {
         # Determinar qué gráfico mostrar
         if triggered_id == 'maximize-bode-btn':
             chart_type = 'bode'
-            title_text = i18n_t('chart.bode_title')
+            title_key = 'chart.bode_title'
         elif triggered_id == 'maximize-nyquist-btn':
             chart_type = 'nyquist'
-            title_text = i18n_t('chart.nyquist_title')
+            title_key = 'chart.nyquist_title'
         else:
             raise PreventUpdate
+        title_text = i18n_t(title_key)
         
         # Crear el gráfico maximizado
         if stored_data and len(stored_data.get('param', [])) > 0:
@@ -3316,12 +3301,15 @@ setTimeout(function() {
                 title=None,  # Sin título interno, usamos el del header
                 margin=dict(l=60, r=40, t=40, b=60)
             )
+            if chart_type == 'bode':
+                # A la izquierda: arriba a la derecha está la barra de herramientas
+                fig.update_layout(legend=dict(x=0, xanchor='left', yref='paper', y=1.02))
         else:
             # Gráfico vacío si no hay datos
-            fig = create_empty_figure(f"{title_text} - Sin datos disponibles", theme)
+            fig = create_empty_figure(i18n_t('dash.sweep_maximized_empty').replace('{title}', title_text), theme)
             fig.update_layout(margin=dict(l=60, r=40, t=60, b=60))
         
-        return {'display': 'flex'}, fig, title_text
+        return {'display': 'flex'}, fig, status_label(title_key)
 
     # Callback para cerrar la ventana de gráfico
     @app.callback(
@@ -3404,9 +3392,10 @@ setTimeout(function() {
         Input('refresh-ports-btn', 'n_clicks'),
         Input('connection-status-interval', 'n_intervals'),
         State('serial-ports', 'options'),
+        State('lang-store', 'data'),
         prevent_initial_call=True
     )
-    def auto_detect_and_connect(modal_style, refresh_clicks, interval_n, current_options):
+    def auto_detect_and_connect(modal_style, refresh_clicks, interval_n, current_options, lang):
         """
         Autodetección y AUTOCONEXIÓN inteligente de ADMX2001:
         1. Escanea puertos USB
@@ -3414,6 +3403,7 @@ setTimeout(function() {
         3. Testea conexión con *idn
         4. Si responde correctamente, SE CONECTA AUTOMÁTICAMENTE
         """
+        use_lang(lang)
         
         if ctx.triggered_id is None:
             raise PreventUpdate
@@ -3429,11 +3419,11 @@ setTimeout(function() {
         if device_state.is_connected and device_state.device is not None:
             return (
                 current_options or [], NOUPDATE,
-                'Ya conectado', 'has-device',
-                i18n_t('conn.connected_check'), "fw-semibold text-success",
+                i18n_t('conn.already_connected'), 'has-device',
+                status_label('conn.connected_check'), "fw-semibold text-success",
                 {'width': '100%'}, {'display': 'none'},
                 html.Small("", **{'data-i18n': 'dash.device_connected_already'}),
-                True, [html.I(className="fas fa-check me-2"), i18n_t('conn.connected')],
+                True, [html.I(className="fas fa-check me-2"), status_label('conn.connected')],
                 False,
                 True  # Deshabilitar interval
             )
@@ -3446,10 +3436,10 @@ setTimeout(function() {
                 return (
                     [{'label': i18n_t('conn.no_ports'), 'value': '', 'disabled': True}], '',
                     i18n_t('conn.none'), '',
-                    i18n_t('conn.no_devices'), "fw-semibold text-danger",
+                    status_label('conn.no_devices'), "fw-semibold text-danger",
                     {'width': '0%'}, {'display': 'none'},
                     i18n_t('conn.connect_cable'),
-                    True, [html.I(className="fas fa-plug me-2"), html.Span("Conectar", **{'data-i18n': 'dash.connect_btn'})],
+                    True, [html.I(className="fas fa-plug me-2"), status_label('dash.connect_btn')],
                     False,
                     False  # Mantener interval activo para detectar cuando conectan
                 )
@@ -3487,8 +3477,6 @@ setTimeout(function() {
                 # Probar primero el TTL esperado; si no aparece exacto, usar el mejor USB disponible.
                 for port in candidate_ports[:2]:
                     try:
-                        test_result += f"Probando {port.device}... "
-                        
                         # Intentar conexión
                         test_device = ADMX2001(port.device, baudrate=115200, timeout=0.5)
                         
@@ -3506,15 +3494,16 @@ setTimeout(function() {
                             device_state.set_device(test_device, True)
                             
                             connected_port = port.device
-                            test_result += i18n_t('conn.connected_check')
+                            test_result += f"{port.device}: {i18n_t('conn.connected_check')}"
                             logger.info(f"Auto-conexión exitosa en {port.device}")
                             break
                         else:
                             test_device.close()
-                            test_result += " No responde; "
+                            test_result += f"{port.device}: {i18n_t('conn.no_response')}. "
                             
                     except Exception as e:
-                        test_result += f" {str(e)[:20]}; "
+                        logger.warning(f"Autodetección: falló {port.device}: {e}")
+                        test_result += f"{port.device}: {i18n_t('conn.open_failed')}. "
                         continue
             
             # Si se conectó exitosamente
@@ -3522,10 +3511,10 @@ setTimeout(function() {
                 return (
                     options if options != NOUPDATE else current_options, connected_port,
                     connected_port, 'has-device',
-                    i18n_t('conn.connected_check'), "fw-semibold text-success",
+                    status_label('conn.connected_check'), "fw-semibold text-success",
                     {'width': '100%'}, {'display': 'none'},
                     html.Small(test_result, className="text-muted"),
-True, [html.I(className="fas fa-check-circle me-2"), i18n_t('conn.connected')],
+True, [html.I(className="fas fa-check-circle me-2"), status_label('conn.connected')],
                      True,  # Trigger notificación
                      True  # Deshabilitar interval al conectar
                 )
@@ -3534,10 +3523,10 @@ True, [html.I(className="fas fa-check-circle me-2"), i18n_t('conn.connected')],
             return (
                 options if options != NOUPDATE else current_options, '',
                 i18n_t('conn.no_response'), '',
-                i18n_t('conn.not_detected_warn'), "fw-semibold text-warning",
+                status_label('conn.not_detected_warn'), "fw-semibold text-warning",
                 {'width': '100%'}, {'display': 'none'},
                 html.Small(test_result or i18n_t('conn.no_ttl232r')),
-                False, [html.I(className="fas fa-plug me-2"), i18n_t('conn.manual_connect')],
+                False, [html.I(className="fas fa-plug me-2"), status_label('conn.manual_connect')],
                 False,
                 False  # Mantener interval activo para seguir buscando
             )
@@ -3547,10 +3536,10 @@ True, [html.I(className="fas fa-check-circle me-2"), i18n_t('conn.connected')],
             return (
                 [{'label': i18n_t('dash.error_detail').replace('{err}', str(e)[:20]), 'value': '', 'disabled': True}], '',
                 i18n_t('conn.error'), '',
-                i18n_t('conn.scan_error'), "fw-semibold text-danger",
+                status_label('conn.scan_error'), "fw-semibold text-danger",
                 {'width': '0%'}, {'display': 'none'},
                 str(e)[:50],
-                False, [html.I(className="fas fa-times me-2"), i18n_t('conn.retry')],
+                False, [html.I(className="fas fa-times me-2"), status_label('conn.retry')],
                 False,
                 False  # Mantener interval activo
             )
@@ -3676,7 +3665,7 @@ True, [html.I(className="fas fa-check-circle me-2"), i18n_t('conn.connected')],
                 for filename in csv_files:
                     file_list.append(
                         html.Div([
-                            html.I(className="fas fa-file-csv me-2 text-success"),
+                            html.I(className="fas fa-file-alt me-2 text-success"),
                             html.Span(filename, className="me-2"),
                             html.Small("", className="text-muted", **{'data-i18n': 'dash.csv_tag'})
                         ], className="d-flex align-items-center mb-1")
@@ -3768,10 +3757,12 @@ True, [html.I(className="fas fa-check-circle me-2"), i18n_t('conn.connected')],
         State('csv-upload-store', 'data'),
         State('phase-negative-store', 'data'),
         State('theme-store', 'data'),
+        State('lang-store', 'data'),
         prevent_initial_call=True
     )
-    def confirm_load_csv(n_clicks, csv_data, negative_phase, theme):
+    def confirm_load_csv(n_clicks, csv_data, negative_phase, theme, lang):
         """Confirma la carga de datos CSV y actualiza las gráficas"""
+        use_lang(lang)
         if not n_clicks:
             raise PreventUpdate
         if not csv_data:
@@ -3801,11 +3792,13 @@ True, [html.I(className="fas fa-check-circle me-2"), i18n_t('conn.connected')],
         Input('sweep-plot-interval', 'n_intervals'),
         [State('sweep-data-store', 'data'),
          State('phase-negative-store', 'data'),
-         State('theme-store', 'data')],
+         State('theme-store', 'data'),
+         State('lang-store', 'data')],
         prevent_initial_call=True,
     )
-    def render_sweep_plots_from_store(_n, stored_data, negative_phase, theme):
+    def render_sweep_plots_from_store(_n, stored_data, negative_phase, theme, lang):
         """Redibuja Bode/Nyquist leyendo el store (tick 300ms, no encadenado al poll)."""
+        use_lang(lang)
         try:
             if not _is_sweep_streaming_live():
                 raise PreventUpdate
@@ -3845,11 +3838,13 @@ True, [html.I(className="fas fa-check-circle me-2"), i18n_t('conn.connected')],
         Input('sweep-streaming-interval', 'n_intervals'),
         [State('sweep-data-store', 'data'),
          State('phase-negative-store', 'data'),
-         State('theme-store', 'data')],
+         State('theme-store', 'data'),
+         State('lang-store', 'data')],
         prevent_initial_call=True,
     )
-    def poll_sweep_streaming(n_intervals, current_data, negative_phase, theme):
+    def poll_sweep_streaming(n_intervals, current_data, negative_phase, theme, lang):
         """Acumula puntos del barrido en el store; las figuras las pinta render_sweep_plots_from_store."""
+        use_lang(lang)
         try:
             return _poll_sweep_streaming_impl(n_intervals, current_data, negative_phase, theme)
         except (BrokenPipeError, PreventUpdate):
@@ -3947,20 +3942,20 @@ True, [html.I(className="fas fa-check-circle me-2"), i18n_t('conn.connected')],
         function(statusText) {
             if (!statusText) {
                 return [
-                    'fas fa-circle-info me-1 text-secondary',
+                    'fas fa-info-circle me-1 text-secondary',
                     'sweep-status-bar d-flex flex-wrap align-items-center gap-2'
                 ];
             }
             var t = statusText.toString();
             if (t.indexOf('completado') !== -1 || t.indexOf('completed') !== -1) {
                 return [
-                    'fas fa-circle-check me-1 text-success',
+                    'fas fa-check-circle me-1 text-success',
                     'sweep-status-bar completed d-flex flex-wrap align-items-center gap-2'
                 ];
             }
             if (t.indexOf('Error') !== -1 || t.indexOf('⚠') !== -1 || t.indexOf('❌') !== -1) {
                 return [
-                    'fas fa-circle-xmark me-1 text-danger',
+                    'fas fa-times-circle me-1 text-danger',
                     'sweep-status-bar error d-flex flex-wrap align-items-center gap-2'
                 ];
             }
@@ -3971,7 +3966,7 @@ True, [html.I(className="fas fa-check-circle me-2"), i18n_t('conn.connected')],
                 ];
             }
             return [
-                'fas fa-circle-info me-1 text-secondary',
+                'fas fa-info-circle me-1 text-secondary',
                 'sweep-status-bar d-flex flex-wrap align-items-center gap-2'
             ];
         }

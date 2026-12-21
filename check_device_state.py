@@ -3,7 +3,8 @@
 Verifica el estado de device_state
 """
 import sys
-sys.path.insert(0, '/home/mrmontero/Documents/zoria')
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lib.device_state import device_state
 

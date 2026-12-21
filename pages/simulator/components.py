@@ -6,6 +6,47 @@ from dash import html, dcc
 from pages.icons.hero import ICON
 
 
+CIRCUIT_OPTIONS = [
+    # ============ CIRCUITOS IDEALES ============
+    {'label': '───────── CIRCUITOS IDEALES ─────────', 'value': 'header_ideal', 'disabled': True},
+    {'label': '─── Componentes Individuales ───', 'value': 'header1', 'disabled': True},
+    {'label': 'Resistor (R)', 'value': 'R'},
+    {'label': 'Inductor (L)', 'value': 'L'},
+    {'label': 'Capacitor (C)', 'value': 'C'},
+    {'label': '─── RC ───', 'value': 'header2', 'disabled': True},
+    {'label': 'RC en Serie', 'value': 'RC_series'},
+    {'label': 'RC en Paralelo', 'value': 'RC_parallel'},
+    {'label': '─── RL ───', 'value': 'header3', 'disabled': True},
+    {'label': 'RL en Serie', 'value': 'RL_series'},
+    {'label': 'RL en Paralelo', 'value': 'RL_parallel'},
+    {'label': '─── LC ───', 'value': 'header4', 'disabled': True},
+    {'label': 'LC en Serie', 'value': 'LC_series'},
+    {'label': 'LC en Paralelo', 'value': 'LC_parallel'},
+    {'label': '─── RLC ───', 'value': 'header5', 'disabled': True},
+    {'label': 'RLC en Serie', 'value': 'RLC_series'},
+    {'label': 'RLC en Paralelo', 'value': 'RLC_parallel'},
+
+    # ============ CIRCUITOS REALES CON PARÁSITOS ============
+    {'label': '───────── CIRCUITOS REALES (CON PARÁSITOS) ─────────', 'value': 'header_real', 'disabled': True},
+    {'label': '─── Componentes Individuales Reales ───', 'value': 'header1_real', 'disabled': True},
+    {'label': 'Resistor Real (R + parásitos)', 'value': 'R_real'},
+    {'label': 'Inductor Real (L + parásitos)', 'value': 'L_real'},
+    {'label': 'Capacitor Real (C + ESR + ESL)', 'value': 'C_real'},
+    {'label': '─── RC Reales ───', 'value': 'header2_real', 'disabled': True},
+    {'label': 'RC en Serie Real', 'value': 'RC_series_real'},
+    {'label': 'RC en Paralelo Real', 'value': 'RC_parallel_real'},
+    {'label': '─── RL Reales ───', 'value': 'header3_real', 'disabled': True},
+    {'label': 'RL en Serie Real', 'value': 'RL_series_real'},
+    {'label': 'RL en Paralelo Real', 'value': 'RL_parallel_real'},
+    {'label': '─── LC Reales ───', 'value': 'header4_real', 'disabled': True},
+    {'label': 'LC en Serie Real', 'value': 'LC_series_real'},
+    {'label': 'LC en Paralelo Real', 'value': 'LC_parallel_real'},
+    {'label': '─── RLC Reales ───', 'value': 'header5_real', 'disabled': True},
+    {'label': 'RLC en Serie Real', 'value': 'RLC_series_real'},
+    {'label': 'RLC en Paralelo Real', 'value': 'RLC_parallel_real'},
+]
+
+
 def circuit_selector_card():
     """Tarjeta con selector de tipo de circuito"""
     return html.Div([
@@ -19,45 +60,7 @@ def circuit_selector_card():
                 html.Label(html.Span('', **{'data-i18n': 'ui.circuit_type'}), className='form-label fw-bold', htmlFor='circuit-type'),
                 dcc.Dropdown(
                     id='circuit-type',
-                    options=[
-                        # ============ CIRCUITOS IDEALES ============
-                        {'label': '───────── CIRCUITOS IDEALES ─────────', 'value': 'header_ideal', 'disabled': True},
-                        {'label': '─── Componentes Individuales ───', 'value': 'header1', 'disabled': True},
-                        {'label': 'Resistor (R)', 'value': 'R'},
-                        {'label': 'Inductor (L)', 'value': 'L'},
-                        {'label': 'Capacitor (C)', 'value': 'C'},
-                        {'label': '─── RC ───', 'value': 'header2', 'disabled': True},
-                        {'label': 'RC en Serie', 'value': 'RC_series'},
-                        {'label': 'RC en Paralelo', 'value': 'RC_parallel'},
-                        {'label': '─── RL ───', 'value': 'header3', 'disabled': True},
-                        {'label': 'RL en Serie', 'value': 'RL_series'},
-                        {'label': 'RL en Paralelo', 'value': 'RL_parallel'},
-                        {'label': '─── LC ───', 'value': 'header4', 'disabled': True},
-                        {'label': 'LC en Serie', 'value': 'LC_series'},
-                        {'label': 'LC en Paralelo', 'value': 'LC_parallel'},
-                        {'label': '─── RLC ───', 'value': 'header5', 'disabled': True},
-                        {'label': 'RLC en Serie', 'value': 'RLC_series'},
-                        {'label': 'RLC en Paralelo', 'value': 'RLC_parallel'},
-
-                        # ============ CIRCUITOS REALES CON PARÁSITOS ============
-                        {'label': '───────── CIRCUITOS REALES (CON PARÁSITOS) ─────────', 'value': 'header_real', 'disabled': True},
-                        {'label': '─── Componentes Individuales Reales ───', 'value': 'header1_real', 'disabled': True},
-                        {'label': 'Resistor Real (R + parásitos)', 'value': 'R_real'},
-                        {'label': 'Inductor Real (L + parásitos)', 'value': 'L_real'},
-                        {'label': 'Capacitor Real (C + ESR + ESL)', 'value': 'C_real'},
-                        {'label': '─── RC Reales ───', 'value': 'header2_real', 'disabled': True},
-                        {'label': 'RC en Serie Real', 'value': 'RC_series_real'},
-                        {'label': 'RC en Paralelo Real', 'value': 'RC_parallel_real'},
-                        {'label': '─── RL Reales ───', 'value': 'header3_real', 'disabled': True},
-                        {'label': 'RL en Serie Real', 'value': 'RL_series_real'},
-                        {'label': 'RL en Paralelo Real', 'value': 'RL_parallel_real'},
-                        {'label': '─── LC Reales ───', 'value': 'header4_real', 'disabled': True},
-                        {'label': 'LC en Serie Real', 'value': 'LC_series_real'},
-                        {'label': 'LC en Paralelo Real', 'value': 'LC_parallel_real'},
-                        {'label': '─── RLC Reales ───', 'value': 'header5_real', 'disabled': True},
-                        {'label': 'RLC en Serie Real', 'value': 'RLC_series_real'},
-                        {'label': 'RLC en Paralelo Real', 'value': 'RLC_parallel_real'},
-                    ],
+                    options=CIRCUIT_OPTIONS,
                     value='RC_series',
                     clearable=False,
                     className='mb-3'
@@ -72,7 +75,7 @@ def circuit_selector_card():
             # Fórmula
             html.Div([
                 html.Small([
-                    html.Strong(html.Span('', **{'data-i18n': 'ui.formula'})),
+                    html.Strong(html.Span('', **{'data-i18n': 'ui.formula'}), className='me-2'),
                     html.Span(id='circuit-formula', className='font-monospace')
                 ], className='text-muted')
             ])
@@ -86,13 +89,12 @@ def resistance_input_card():
     return html.Div([
         html.Div([
             html.Label([
-                html.Span("", className='me-2'),
                 html.Span('', **{'data-i18n': 'ui.resistance_r'})
             ], className='form-label fw-bold', htmlFor='resistance-input'),
 
             html.Div([
                 html.Span([
-                    html.I(className='fas fa-omega')
+                    'R'
                 ], className='input-group-text'),
                 dcc.Input(
                     id='resistance-input',
@@ -117,13 +119,12 @@ def inductance_input_card():
     return html.Div([
         html.Div([
             html.Label([
-                html.Span("", className='me-2'),
                 html.Span('', **{'data-i18n': 'ui.inductance_l'})
             ], className='form-label fw-bold', htmlFor='inductance-input'),
 
             html.Div([
                 html.Span([
-                    html.I(className='fas fa-wave-square')
+                    'L'
                 ], className='input-group-text'),
                 dcc.Input(
                     id='inductance-input',
@@ -148,13 +149,12 @@ def capacitance_input_card():
     return html.Div([
         html.Div([
             html.Label([
-                html.Span("", className='me-2'),
                 html.Span('', **{'data-i18n': 'ui.capacitance_c'})
             ], className='form-label fw-bold', htmlFor='capacitance-input'),
 
             html.Div([
                 html.Span([
-                    html.I(className='fas fa-battery-half')
+                    'C'
                 ], className='input-group-text'),
                 dcc.Input(
                     id='capacitance-input',
@@ -179,7 +179,6 @@ def frequency_range_card():
     return html.Div([
         html.Div([
             html.H5([
-                html.Span("", className='me-2'),
                 html.Span('', **{'data-i18n': 'ui.range_freq'})
             ], className='card-title mb-3'),
 
@@ -220,7 +219,7 @@ def frequency_range_card():
                         value=10000000,
                         min=0.2,
                         max=10000000,
-                        step=1,
+                        step='any',
                         className='form-control',
                         required=False,
                         debounce=True,

@@ -99,9 +99,9 @@ def _format_status(status):
     status_data = status if isinstance(status, dict) else _build_status(str(status), 'secondary')
     icon_by_tone = {
         'success': 'fa-check-circle',
-        'warning': 'fa-triangle-exclamation',
-        'danger': 'fa-circle-xmark',
-        'info': 'fa-circle-info',
+        'warning': 'fa-exclamation-triangle',
+        'danger': 'fa-times-circle',
+        'info': 'fa-info-circle',
         'secondary': 'fa-clock'
     }
     color_by_tone = {
@@ -112,7 +112,7 @@ def _format_status(status):
         'secondary': 'text-muted'
     }
     tone = status_data.get('tone', 'info')
-    icon = icon_by_tone.get(tone, 'fa-circle-info')
+    icon = icon_by_tone.get(tone, 'fa-info-circle')
     color = color_by_tone.get(tone, 'text-info')
     return [
         html.I(className=f"fas {icon} me-2 {color}"),
@@ -268,7 +268,7 @@ def calibration_wizard_modal():
                     ], className="cal-wizard-panel-header"),
                     html.Div([
                         html.Label([
-                            html.I(className="fas fa-resistor me-2"),
+                            html.I(className="fas fa-plug me-2"),
                             "Resistencia de calibracion (Ohm)"
                         ], className="form-label text-start d-block"),
                         dcc.Input(
@@ -287,7 +287,7 @@ def calibration_wizard_modal():
                     ], className="mb-3"),
                     html.Div([
                         html.Label([
-                            html.I(className="fas fa-wave-square me-2"),
+                            html.I(className="fas fa-signal me-2"),
                             "Frecuencia de calibracion (Hz)"
                         ], className="form-label text-start d-block"),
                         dcc.Input(

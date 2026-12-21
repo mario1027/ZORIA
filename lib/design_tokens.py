@@ -154,7 +154,9 @@ def create_empty_figure(title: str = None, theme: str = 'dark', hint: bool = Fal
     msg = i18n_t('dash.empty_hint') if hint else i18n_t('dash.empty_no_data')
     fig = go.Figure()
     fig.update_layout(
-        title=title,
+        title=title if title != msg else None,
+        xaxis=dict(visible=False),
+        yaxis=dict(visible=False),
         annotations=[dict(
             text=msg,
             showarrow=False,

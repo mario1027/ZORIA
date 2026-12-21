@@ -37,7 +37,8 @@ def mobileNavBar():
             **{'data-i18n-title': 'ui.open_menu'},
             **{
                 'data-bs-toggle': 'collapse', 
-                'data-bs-target': '#sidebarMenu',
+                # Dash reasigna el id del sidebar (DropdownFolderContext): se apunta por clase
+                'data-bs-target': '.sidebar',
                 'aria-controls': 'sidebarMenu',
                 'aria-expanded': 'false',
                 'aria-label': 'Toggle navigation'
@@ -79,6 +80,7 @@ def mobileSidebarHeader():
             **{'data-i18n-title': 'ui.close_menu'},
             **{
                 'data-bs-toggle': 'collapse',
+                'data-bs-target': '.sidebar',
                 'aria-label': 'Cerrar menú'
             })
         ], className='collapse-close d-md-none')

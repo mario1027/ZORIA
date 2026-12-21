@@ -1,0 +1,258 @@
+/* ==========================================================================
+   ZORIA — Correcciones de tema y maquetación
+
+   Dash sirve assets/ en orden alfabético, así que vendor/volt.min.css carga
+   DESPUÉS de css/*. A igual especificidad gana Volt; por eso los selectores
+   de este archivo llevan el prefijo `html body` o similar.
+   ========================================================================== */
+
+/* ── Componentes de Volt sin adaptar al tema ───────────────────────────────── */
+html body .text-primary { color: var(--z-color-primary) !important; }
+
+html body .border-gray-300,
+html body .main-content .border-bottom { border-color: var(--z-color-border) !important; }
+
+html body .input-group-text {
+    background-color: var(--z-color-bg-elevated);
+    border-color: var(--z-color-border);
+    color: var(--z-color-text-secondary);
+}
+
+html body .alert-info    { background-color: var(--z-color-info-subtle);    border-color: var(--z-color-info);    color: var(--z-color-text-primary); }
+html body .alert-success { background-color: var(--z-color-success-subtle); border-color: var(--z-color-success); color: var(--z-color-text-primary); }
+html body .alert-warning { background-color: var(--z-color-warning-subtle); border-color: var(--z-color-warning); color: var(--z-color-text-primary); }
+html body .alert-danger  { background-color: var(--z-color-danger-subtle);  border-color: var(--z-color-danger);  color: var(--z-color-text-primary); }
+
+html body #cal-device-status {
+    background-color: var(--z-color-bg-elevated) !important;
+    border: 1px solid var(--z-color-border);
+    color: var(--z-color-text-primary);
+}
+
+/* SweetAlert2 */
+html body .swal2-popup {
+    background: var(--z-color-bg-modal);
+    color: var(--z-color-text-primary);
+    border: 1px solid var(--z-color-border);
+}
+html body .swal2-title { color: var(--z-color-text-primary) !important; }
+html body .swal2-html-container,
+html body .swal2-content { color: var(--z-color-text-secondary); }
+
+/* ── Checkboxes y dropdowns ────────────────────────────────────────────────── */
+html body .form-check-inline .form-check-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+html body .form-check-inline .form-check-input {
+    flex-shrink: 0;
+    margin: 0.15rem 0 0;
+}
+html body .form-check-input:not(:checked) {
+    background-color: var(--z-color-bg-input);
+    border-color: var(--z-color-text-disabled);
+}
+html body .Select-control { border-radius: 0.5rem; }
+
+/* ── Sidebar ───────────────────────────────────────────────────────────────── */
+/* La altura fija inline (100vh - 70px) cortaba el panel del dispositivo */
+html body .sidebar .sidebar-inner {
+    display: flex;
+    flex-direction: column;
+}
+html body .sidebar .sidebar-content {
+    flex: 1 1 auto;
+    height: auto !important;
+    min-height: 0;
+    padding-top: 0.75rem;
+}
+html body .sidebar .nav-link {
+    display: flex;
+    align-items: center;
+}
+html body .sidebar .sidebar-icon { margin: 0; }
+html body .sidebar .sidebar-icon svg { margin: 0; }
+html body .sidebar .sidebar-text { margin-top: 0 !important; }
+
+@media (max-width: 991.98px) {
+    html body .navbar-theme-primary {
+        background: var(--z-sidebar-bg) !important;
+        border-bottom: 1px solid var(--z-color-border);
+    }
+    html[data-theme="light"] body .navbar-theme-primary .navbar-toggler-icon { filter: invert(1); }
+    html body .navbar-theme-primary .navbar-toggler { border-color: var(--z-color-border-hover); }
+}
+
+/* ── Botón flotante de terminal: la etiqueta solo aparece al pasar el ratón ── */
+html body .floating-terminal-tooltip {
+    position: absolute;
+    right: calc(100% + 10px);
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 0.3rem 0.65rem;
+    border-radius: 6px;
+    border: 1px solid var(--z-color-border);
+    background: var(--z-color-bg-elevated);
+    color: var(--z-color-text-primary);
+    font-size: 0.8rem;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+}
+html body .floating-terminal-container:hover .floating-terminal-tooltip,
+html body .floating-terminal-btn:focus-visible + .floating-terminal-tooltip { opacity: 1; }
+
+/* ── Footer ────────────────────────────────────────────────────────────────── */
+/* .row sin contenedor: sus márgenes negativos creaban scroll horizontal */
+html body .footer .footer-columns,
+html body .footer .footer-bottom-row { margin-left: 0; margin-right: 0; }
+html body .footer .footer-bottom-row { padding-left: 1.5rem; padding-right: 1.5rem; }
+html body .footer .footer-link { font-size: 0.9rem; }
+html body .footer .footer-icon { margin-right: 0.6rem !important; text-align: center; flex-shrink: 0; }
+html body .footer .footer-heading { margin-bottom: 0.9rem; }
+html body .footer .footer-shortcut-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+html body .footer .footer-kbd-row,
+html body .footer .footer-kbd-single { margin-bottom: 0; }
+
+@media (min-width: 992px) {
+    html body .footer .footer-columns > div:nth-child(1) { flex: 0 0 30%; width: 30%; max-width: 30%; }
+    html body .footer .footer-columns > div:nth-child(2) { flex: 0 0 24%; width: 24%; max-width: 24%; }
+    html body .footer .footer-columns > div:nth-child(3) { flex: 0 0 21%; width: 21%; max-width: 21%; }
+    html body .footer .footer-columns > div:nth-child(4) { flex: 0 0 25%; width: 25%; max-width: 25%; }
+    html body .footer .footer-columns > div:not(:first-child) { padding-left: 1.5rem; padding-right: 0.5rem; }
+}
+
+/* ── Configuración ─────────────────────────────────────────────────────────── */
+/* main es hijo de un flex en columna: w-100 + margen del sidebar desbordaba 250px */
+@media (min-width: 992px) {
+    html body .config-page-root > .main-content { width: calc(100% - 250px) !important; }
+}
+html body .config-page #cfg-save-btn { max-width: 100%; }
+html:not([data-theme="light"]) body .config-hero-icon {
+    background: linear-gradient(135deg, #60a5fa, #2563eb);
+    box-shadow: 0 4px 16px rgba(59, 130, 246, 0.3);
+}
+html:not([data-theme="light"]) body .lang-card--active { background: var(--z-color-primary-subtle); }
+
+/* ── Simulador ─────────────────────────────────────────────────────────────── */
+html body .sim-components {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 1rem;
+}
+html body .sim-components .card-body { padding: 1rem; }
+html body .sim-components .form-control { padding-left: 0.75rem; padding-right: 0.5rem; }
+
+/* ── Documentación ─────────────────────────────────────────────────────────── */
+html body .doc-search-bar .doc-search-input { background-color: transparent !important; }
+html body .doc-page a { overflow-wrap: anywhere; }
+html body .doc-callout-important { display: block; }
+html[data-theme="light"] body .doc-callout-important { color: #92400e; }
+html body .doc-callout-list li { font-size: 0.95rem; }
+
+/* ── Acerca de ─────────────────────────────────────────────────────────────── */
+html body .about-page > .content { padding: 0; }
+html body .about-page .btn-hero-primary,
+html body .about-page .btn-hero-secondary,
+html body .about-page .btn-cta-primary,
+html body .about-page .btn-cta-secondary {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.75rem 1.5rem;
+    border: 1px solid #d4af37;
+    border-radius: 8px;
+    text-decoration: none;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+html body .about-page .btn-hero-primary,
+html body .about-page .btn-cta-primary { background-color: #d4af37; color: #0f172a; }
+html body .about-page .btn-hero-primary:hover,
+html body .about-page .btn-cta-primary:hover { background-color: #e0c158; }
+html body .about-page .btn-hero-secondary,
+html body .about-page .btn-cta-secondary { background-color: transparent; color: var(--z-color-text-primary); }
+html body .about-page .btn-hero-secondary:hover,
+html body .about-page .btn-cta-secondary:hover { background-color: rgba(212, 175, 55, 0.12); }
+
+/* ── Ajustes finos ─────────────────────────────────────────────────────────── */
+html body .text-muted { color: var(--z-color-text-secondary) !important; }
+html body .sidebar .sidebar-icon svg { margin: 0 !important; }
+/* Dash pone display:block inline en las etiquetas de los checklist */
+html body .form-check-inline .form-check-label { display: flex !important; margin-bottom: 0; }
+html body .doc-hero-top-row { grid-template-columns: minmax(0, 1fr) minmax(0, 45%); }
+
+@media (max-width: 900px) {
+    html body .doc-hero-top-row { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 575.98px) {
+    html body .config-hero { padding: 1.5rem 0.5rem; }
+    html body .config-hero > .col { min-width: 0; padding-left: 0; }
+    html body .config-hero-title { font-size: 1.35rem; }
+}
+/* La línea divisoria no descontaba el padding y atravesaba la tabla de contenido */
+html body .doc-layout { background: none; }
+
+/* ── Ventanas flotantes ────────────────────────────────────────────────────── */
+html body .connection-window .window-body { background: var(--z-color-bg-modal); }
+html body .connection-window .progress { background-color: var(--z-color-bg-surface); }
+html[data-theme="light"] body #connect-modal .text-warning { color: #b45309 !important; }
+
+html[data-theme="light"] body .chart-window .chart-footer {
+    background: var(--z-color-bg-elevated);
+    border-top: 1px solid var(--z-color-border);
+}
+html[data-theme="light"] body .chart-window .window-body { background: var(--z-color-bg-card); }
+html[data-theme="light"] body :is(.chart-window, .connection-window) .window-btn-minimize { color: #b45309; }
+html[data-theme="light"] body :is(.chart-window, .connection-window) .window-btn-close { color: #b91c1c; }
+html[data-theme="light"] body .chart-window .window-btn-maximize {
+    color: #334155;
+    background: rgba(51, 65, 85, 0.12);
+}
+
+/* Wizard: cinco pasos en una línea sin recortar el último */
+html body .calibration-window .wizard-step { gap: 0.4rem; flex: 0 1 auto; }
+html body .calibration-window .wizard-step-number,
+html body .calibration-window .wizard-step-indicator { flex-shrink: 0; width: 30px; height: 30px; }
+html body .calibration-window .wizard-step-label { letter-spacing: 0.04em; }
+html body .calibration-window .cal-wizard-step-meta { font-size: 0.62rem; letter-spacing: 0.02em; }
+html body .calibration-window .wizard-step-connector,
+html body .calibration-window .wizard-connector { flex: 1 1 8px; min-width: 6px; margin: 0 5px; }
+html body .calibration-window .fa-magic.fa-3x { display: block; }
+
+/* Menú lateral en móvil y tableta */
+@media (max-width: 991.98px) {
+    html body .sidebar.collapse.show,
+    html body .sidebar.collapsing { display: block; height: 100vh !important; }
+}
+html body .sidebar .collapse-close a,
+html body .sidebar .collapse-close svg { color: var(--z-sidebar-text); }
+@media (max-width: 991.98px) {
+    html body .sidebar .user-card { border-bottom-color: var(--z-color-border); }
+}
+
+/* El menú solo se desplaza en vertical (con barras clásicas salía una horizontal) */
+html body .sidebar .sidebar-content { overflow-x: hidden; }
+
+/* La ventana de conexión recortaba el borde inferior */
+html body .connection-window { max-height: calc(100vh - 2rem); }
+
+/* Seis idiomas: 3 + 3 en vez de 5 + 1 en pantallas anchas */
+@media (min-width: 768px) {
+    html body .lang-cards-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+html[data-theme="light"] body #cfg-unsaved-indicator { color: #b45309 !important; }
+
+/* Wizard: las métricas saltan de fila en vez de cortar el texto */
+html body .cal-wizard-metrics { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+html body .cal-wizard-metric-label { letter-spacing: 0.04em; overflow-wrap: anywhere; }
+html body #cal-wizard-gain-panel { padding: 0.75rem 1rem; }
+
+/* Un desplegable abierto no puede quedar recortado por su tarjeta ni bajo la siguiente */
+html body .card:has(.Select.is-open) { overflow: visible; position: relative; z-index: 20; }

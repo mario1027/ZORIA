@@ -277,8 +277,8 @@ body.window-dragging-active * {
     /* Typography — warm white / scientific gray */
     --t-text-primary:   #ecf0f4;
     --t-text-secondary: #8ea6bc;
-    --t-text-tertiary:  #526476;
-    --t-text-disabled:  #2a3848;
+    --t-text-tertiary:  #8297ac;
+    --t-text-disabled:  #6b7f94;
 
     /* Primary accent — scientific teal (no neon, no hacker) */
     --t-accent:       #3cb8ca;
@@ -1956,7 +1956,7 @@ body.window-dragging-active * {
    ============================================================================= */
 
 /* Dark mode (default): ventana blanca debe ser oscura */
-:not([data-theme="light"]) .draggable-window:not(.terminal-window) {
+html:not([data-theme="light"]) .draggable-window:not(.terminal-window) {
     background: var(--z-color-bg-card, #1e293b) !important;
     box-shadow:
         0 25px 50px -12px rgba(0, 0, 0, 0.6),
@@ -1965,14 +1965,14 @@ body.window-dragging-active * {
 }
 
 /* Window header en dark mode */
-:not([data-theme="light"]) .window-header:not(.terminal-window .window-header) {
+html:not([data-theme="light"]) .window-header:not(.terminal-window .window-header) {
     background: linear-gradient(135deg, #1e293b 0%, #334155 100%) !important;
     border-bottom-color: rgba(255, 255, 255, 0.08) !important;
     color: #f8fafc !important;
 }
 
 /* Chart window en dark mode */
-:not([data-theme="light"]) .chart-window {
+html:not([data-theme="light"]) .chart-window {
     background: var(--z-color-bg-card, #1e293b) !important;
 }
 
