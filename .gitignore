@@ -79,3 +79,5 @@ hw.timing.profile.json
 # Desktop launcher files
 launch.sh
 *.desktop
+windows/launcher/bin/
+windows/launcher/obj/

@@ -90,6 +90,19 @@ The application will be available at: **http://localhost:8050**
 
 ---
 
+### Windows launcher and installer
+
+The `windows/` folder holds a system tray launcher and an installer that bundle Python,
+so the target computer needs nothing else. To build them you need Python 3.9+, the
+.NET 10 SDK and Inno Setup 6:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\build.ps1
+```
+
+The result is `dist\ZORIA-Setup-v<version>.exe`. The launcher saves sweep data in
+`Documents\ZORIA Dashboard`.
+
 ## 🏗️ Architecture
 
 ZORIA implements a modular three-layer architecture for scalability and maintainability:
